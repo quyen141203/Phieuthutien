@@ -1,0 +1,1012 @@
+<!DOCTYPE html>
+<html lang="vi" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hệ Thống Quản Lý Lớp Học & Phiếu Học Phí</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        primary: 'var(--color-primary, #059669)',
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- ExcelJS & html2canvas -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.3.0/exceljs.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-sans min-h-screen flex flex-col transition-colors duration-200">
+
+    <!-- Header & Navigation -->
+    <header id="main-header" class="bg-emerald-700 text-white shadow-lg sticky top-0 z-30 transition-colors duration-300">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap justify-between items-center gap-4">
+            <div class="flex items-center space-x-3 cursor-pointer" onclick="openCenterSettingsModal()">
+                <div class="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center backdrop-blur-sm">
+                    <i class="fa-solid fa-graduation-cap text-2xl text-amber-300"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold tracking-wide flex items-center gap-2">
+                        <span id="header-center-name">LỚP HỌC NGUYỄN DỊU</span>
+                        <i class="fa-solid fa-pen-to-square text-xs opacity-75 hover:opacity-100" title="Chỉnh sửa cài đặt"></i>
+                    </h1>
+                    <p class="text-[11px] opacity-80" id="header-sub-text">Hệ thống quản lý học phí & nhận xét</p>
+                </div>
+            </div>
+            
+            <nav class="flex flex-wrap items-center gap-1 md:gap-2 text-sm font-medium">
+                <button onclick="switchTab('students')" id="tab-btn-students" class="tab-btn active px-3 py-2 rounded-lg transition-all flex items-center gap-2 whitespace-nowrap shrink-0">
+                    <i class="fa-solid fa-user-graduate"></i> <span>Học Sinh</span>
+                </button>
+                <button onclick="switchTab('attendance')" id="tab-btn-attendance" class="tab-btn px-3 py-2 rounded-lg transition-all flex items-center gap-2 whitespace-nowrap shrink-0">
+                    <i class="fa-solid fa-clipboard-user"></i> <span>Điểm Danh</span>
+                </button>
+                <button onclick="switchTab('timetable')" id="tab-btn-timetable" class="tab-btn px-3 py-2 rounded-lg transition-all flex items-center gap-2 whitespace-nowrap shrink-0">
+                    <i class="fa-solid fa-calendar-week"></i> <span>TKB Tuần</span>
+                </button>
+                <button onclick="switchTab('tuition')" id="tab-btn-tuition" class="tab-btn px-3 py-2 rounded-lg transition-all flex items-center gap-2 whitespace-nowrap shrink-0">
+                    <i class="fa-solid fa-chart-pie"></i> <span>Thống Kê</span>
+                </button>
+                <button onclick="switchTab('reviews')" id="tab-btn-reviews" class="tab-btn px-3 py-2 rounded-lg transition-all flex items-center gap-2 whitespace-nowrap shrink-0">
+                    <i class="fa-solid fa-comment-dots text-amber-300"></i> <span>Nhận Xét</span>
+                </button>
+                
+                <div class="h-6 w-px bg-white/20 mx-1 hidden sm:block"></div>
+                
+                <!-- Quick Dark/Light Toggle -->
+                <button onclick="toggleDarkMode()" class="p-2 rounded-lg bg-white/10 hover:bg-white/20 transition text-amber-300" title="Đổi Chế độ Sáng/Tối">
+                    <i id="theme-toggle-icon" class="fa-solid fa-moon text-base"></i>
+                </button>
+                
+                <button type="button" onclick="openSyncModal()" id="btn-open-sync" class="tab-btn px-2.5 py-2 rounded-lg transition-all flex items-center gap-1.5 bg-white/15 hover:bg-white/25 text-xs font-semibold whitespace-nowrap shrink-0" title="Đồng bộ dữ liệu 2 máy & Sao lưu">
+                    <span id="sync-status-dot" class="w-2 h-2 rounded-full bg-slate-300/70 inline-block shrink-0"></span>
+                    <i class="fa-solid fa-cloud"></i>
+                    <span id="sync-status-label">Đồng Bộ</span>
+                </button>
+
+                <button type="button" onclick="openCenterSettingsModal()" class="tab-btn px-2.5 py-2 rounded-lg transition-all flex items-center gap-1.5 bg-black/20 hover:bg-black/30 text-xs font-semibold whitespace-nowrap shrink-0">
+                    <i class="fa-solid fa-gear"></i> <span>Cài Đặt</span>
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Notification Toast Container -->
+    <div id="toast-container" class="fixed top-5 right-5 z-50 flex flex-col gap-2"></div>
+
+    <main class="max-w-7xl mx-auto px-4 py-6 flex-1 w-full">
+
+        <!-- TAB 1: QUẢN LÝ HỌC SINH -->
+        <section id="view-students" class="tab-content">
+            <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
+                <div class="flex flex-wrap items-center gap-3 w-full md:w-auto">
+                    <div class="relative flex-1 md:w-64">
+                        <i class="fa-solid fa-magnifying-glass absolute left-3 top-3 text-slate-400"></i>
+                        <input type="text" id="student-search-input" oninput="renderStudentList()" placeholder="Tìm tên hoặc SĐT..." class="w-full pl-9 pr-3 py-2 border border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                    <select id="student-class-filter" onchange="renderStudentList()" class="border border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-white rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white">
+                        <option value="">Tất cả các lớp</option>
+                    </select>
+                </div>
+                <button onclick="openStudentModal()" class="w-full md:w-auto theme-bg-primary text-white font-medium px-4 py-2 rounded-lg shadow flex items-center justify-center gap-2 hover:opacity-90 transition">
+                    <i class="fa-solid fa-plus"></i> Thêm Học Sinh
+                </button>
+            </div>
+
+            <!-- List Grid -->
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5" id="student-grid"></div>
+        </section>
+
+        <!-- TAB 2: ĐIỂM DANH -->
+        <section id="view-attendance" class="tab-content hidden">
+            <div class="bg-white dark:bg-slate-800 p-4 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 mb-6 flex flex-wrap justify-between items-center gap-4">
+                <div class="flex flex-wrap items-center gap-4 w-full md:w-auto">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">NGÀY ĐIỂM DANH</label>
+                        <input type="date" id="attendance-date" onchange="loadAttendanceGrid()" class="border border-slate-300 dark:border-slate-600 dark:bg-slate-700 dark:text-white rounded-lg px-3 py-1.5 focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">CHỌN LỚP</label>
+                        <select id="attendance-class-select" onchange="loadAttendanceGrid()" class="border border-slate-300 dark:border-slate-600 dark:bg-slate-700 dark:text-white rounded-lg px-3 py-1.5 focus:ring-2 focus:ring-emerald-500 bg-white">
+                        </select>
+                    </div>
+                </div>
+                <div class="flex gap-2">
+                    <button onclick="bulkMarkAttendance('present')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 text-sm rounded-lg shadow transition">
+                        <i class="fa-solid fa-check"></i> Tất cả Có mặt
+                    </button>
+                    <button onclick="bulkMarkAttendance('absent')" class="bg-rose-600 hover:bg-rose-700 text-white px-3 py-1.5 text-sm rounded-lg shadow transition">
+                        <i class="fa-solid fa-xmark"></i> Tất cả Vắng
+                    </button>
+                </div>
+            </div>
+
+            <div class="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
+                <table class="w-full text-left border-collapse">
+                    <thead class="bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 uppercase text-xs">
+                        <tr>
+                            <th class="py-3 px-4">Học Sinh</th>
+                            <th class="py-3 px-4">Lớp</th>
+                            <th class="py-3 px-4 text-center">Trạng Thái Điểm Danh</th>
+                            <th class="py-3 px-4 text-center">Học Phí Buổi</th>
+                        </tr>
+                    </thead>
+                    <tbody id="attendance-table-body" class="divide-y divide-slate-100 dark:divide-slate-700 text-sm"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- TAB 3: THỜI KHÓA BIỂU TUẦN -->
+        <section id="view-timetable" class="tab-content hidden">
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 gap-2">
+                <div>
+                    <h2 class="text-lg font-bold text-slate-800 dark:text-white flex items-center gap-2">
+                        <i class="fa-solid fa-calendar-week text-emerald-600"></i> Lịch Học & Khung Giờ Cụ Thể Trong Tuần
+                    </h2>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">Tự động tổng hợp danh sách học sinh & thời gian học theo các ngày từ Thứ 2 đến Chủ Nhật</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <select id="timetable-class-filter" onchange="renderTimetable()" class="border border-slate-300 dark:border-slate-600 dark:bg-slate-700 dark:text-white text-xs rounded-lg px-3 py-1.5 focus:ring-2 focus:ring-emerald-500 bg-white">
+                        <option value="">Tất cả các lớp</option>
+                    </select>
+                </div>
+            </div>
+            
+            <div class="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-x-auto">
+                <table class="w-full min-w-[850px] border-collapse text-sm">
+                    <thead>
+                        <tr class="bg-emerald-50 dark:bg-emerald-950/50 text-emerald-900 dark:text-emerald-200 border-b border-emerald-100 dark:border-slate-700 text-center">
+                            <th class="p-3 w-28 text-center font-bold border-r border-slate-200 dark:border-slate-700">Khung Giờ</th>
+                            <th class="p-3 font-bold border-r border-slate-200 dark:border-slate-700">Thứ 2</th>
+                            <th class="p-3 font-bold border-r border-slate-200 dark:border-slate-700">Thứ 3</th>
+                            <th class="p-3 font-bold border-r border-slate-200 dark:border-slate-700">Thứ 4</th>
+                            <th class="p-3 font-bold border-r border-slate-200 dark:border-slate-700">Thứ 5</th>
+                            <th class="p-3 font-bold border-r border-slate-200 dark:border-slate-700">Thứ 6</th>
+                            <th class="p-3 font-bold border-r border-slate-200 dark:border-slate-700">Thứ 7</th>
+                            <th class="p-3 font-bold">Chủ Nhật</th>
+                        </tr>
+                    </thead>
+                    <tbody id="timetable-matrix-body" class="divide-y divide-slate-200 dark:divide-slate-700"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- TAB 4: THỐNG KÊ HỌC PHÍ -->
+        <section id="view-tuition" class="tab-content hidden">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-8">
+                <div class="bg-white dark:bg-slate-800 p-5 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm flex items-center space-x-4">
+                    <div class="p-3 bg-blue-100 dark:bg-blue-900/50 text-blue-600 dark:text-blue-400 rounded-lg text-xl"><i class="fa-solid fa-users"></i></div>
+                    <div>
+                        <div class="text-xs text-slate-500 dark:text-slate-400 font-semibold uppercase">Tổng Học Sinh</div>
+                        <div class="text-2xl font-bold text-slate-800 dark:text-white" id="stat-total-students">0</div>
+                    </div>
+                </div>
+                <div class="bg-white dark:bg-slate-800 p-5 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm flex items-center space-x-4">
+                    <div class="p-3 bg-emerald-100 dark:bg-emerald-900/50 text-emerald-600 dark:text-emerald-400 rounded-lg text-xl"><i class="fa-solid fa-calendar-day"></i></div>
+                    <div>
+                        <div class="text-xs text-slate-500 dark:text-slate-400 font-semibold uppercase">Đã Thu Hôm Nay</div>
+                        <div class="text-xl font-bold text-emerald-600 dark:text-emerald-400" id="stat-today-tuition">0 đ</div>
+                    </div>
+                </div>
+                <div class="bg-white dark:bg-slate-800 p-5 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm flex items-center space-x-4">
+                    <div class="p-3 bg-indigo-100 dark:bg-indigo-900/50 text-indigo-600 dark:text-indigo-400 rounded-lg text-xl"><i class="fa-solid fa-calendar-alt"></i></div>
+                    <div>
+                        <div class="text-xs text-slate-500 dark:text-slate-400 font-semibold uppercase">Thu Tháng Này</div>
+                        <div class="text-xl font-bold text-indigo-600 dark:text-indigo-400" id="stat-month-tuition">0 đ</div>
+                        <div class="text-[11px] font-semibold text-rose-500 dark:text-rose-400 hidden" id="stat-month-discount-note"></div>
+                    </div>
+                </div>
+                <div class="bg-white dark:bg-slate-800 p-5 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm flex items-center space-x-4">
+                    <div class="p-3 bg-amber-100 dark:bg-amber-900/50 text-amber-600 dark:text-amber-400 rounded-lg text-xl"><i class="fa-solid fa-chart-line"></i></div>
+                    <div>
+                        <div class="text-xs text-slate-500 dark:text-slate-400 font-semibold uppercase">Thu Trong Năm</div>
+                        <div class="text-xl font-bold text-amber-600 dark:text-amber-400" id="stat-year-tuition">0 đ</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 p-5">
+                <div class="flex flex-wrap justify-between items-center mb-4 gap-4">
+                    <h3 class="text-lg font-bold text-slate-800 dark:text-white">Chi Tiết Học Phí Theo Học Sinh</h3>
+                    <div class="flex items-center gap-3">
+                        <label class="text-sm text-slate-600 dark:text-slate-300">Tháng:</label>
+                        <input type="month" id="tuition-month-filter" onchange="renderTuitionStats()" class="border border-slate-300 dark:border-slate-600 dark:bg-slate-700 dark:text-white rounded-lg px-3 py-1.5 text-sm">
+                        <button onclick="exportTuitionToExcel()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3.5 py-1.5 rounded-lg shadow-sm transition flex items-center gap-1.5 cursor-pointer" title="Xuất file Báo cáo Thống kê Excel">
+                            <i class="fa-solid fa-file-excel text-amber-300 text-sm"></i> Xuất Excel (.xlsx)
+                        </button>
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse text-sm">
+                        <thead class="bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 uppercase text-xs">
+                            <tr>
+                                <th class="py-3 px-4">Học Sinh</th>
+                                <th class="py-3 px-4">Lớp</th>
+                                <th class="py-3 px-4 text-center">Số Buổi</th>
+                                <th class="py-3 px-4 text-right">Đơn Giá / Buổi</th>
+                                <th class="py-3 px-4 text-right">Tạm Tính</th>
+                                <th class="py-3 px-4 text-right">Giảm Trừ</th>
+                                <th class="py-3 px-4 text-right">Thành Tiền</th>
+                                <th class="py-3 px-4 text-center">Hành Động</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tuition-table-body" class="divide-y divide-slate-100 dark:divide-slate-700"></tbody>
+                        <tfoot id="tuition-table-foot" class="bg-slate-50 dark:bg-slate-700/60 font-bold text-xs border-t-2 border-slate-200 dark:border-slate-600"></tfoot>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 5: NHẬN XÉT HỌC TẬP -->
+        <section id="view-reviews" class="tab-content hidden">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Form nhập / chỉnh sửa nhận xét -->
+                <div class="bg-white dark:bg-slate-800 p-5 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm h-fit">
+                    <h3 class="text-lg font-bold text-slate-800 dark:text-white mb-4 flex items-center gap-2">
+                        <i class="fa-solid fa-pen-to-square text-emerald-600"></i> <span id="review-form-title">Tạo Nhận Xét Mới</span>
+                    </h3>
+                    <form id="form-review" onsubmit="handleSaveReview(event)">
+                        <input type="hidden" id="review-edit-id" value="">
+                        <div class="mb-4">
+                            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">CHỌN HỌC SINH *</label>
+                            <select id="review-student-select" required class="w-full border border-slate-300 dark:border-slate-600 dark:bg-slate-700 dark:text-white rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 bg-white"></select>
+                        </div>
+                        <div class="mb-4">
+                            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">NGÀY HỌC *</label>
+                            <input type="date" id="review-date" required class="w-full border border-slate-300 dark:border-slate-600 dark:bg-slate-700 dark:text-white rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500">
+                        </div>
+                        <div class="mb-5">
+                            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">NHẬN XÉT ĐÁNH GIÁ *</label>
+                            <textarea id="review-content" rows="4" required placeholder="Nhập chi tiết nhận xét..." class="w-full border border-slate-300 dark:border-slate-600 dark:bg-slate-700 dark:text-white rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500"></textarea>
+                        </div>
+                        <div class="flex gap-2">
+                            <button type="button" id="btn-cancel-review-edit" onclick="cancelEditReview()" class="hidden px-4 py-2.5 border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 rounded-lg text-sm font-semibold hover:bg-slate-100 dark:hover:bg-slate-700 transition">
+                                Hủy sửa
+                            </button>
+                            <button type="submit" class="flex-1 theme-bg-primary text-white py-2.5 rounded-lg font-medium shadow hover:opacity-90 transition flex items-center justify-center gap-2">
+                                <i class="fa-solid fa-floppy-disk"></i> <span id="review-submit-label">Lưu Nhận Xét</span>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+                <!-- Danh sách nhận xét -->
+                <div class="lg:col-span-2 space-y-4" id="review-list"></div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ==================== MODALS CONTROL ==================== -->
+
+    <!-- MODAL CÀI ĐẶT TRANG WEB HỆ THỐNG -->
+    <div id="modal-settings" class="fixed inset-0 bg-black/60 z-50 flex items-start justify-center hidden p-4 overflow-y-auto">
+        <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-2xl overflow-hidden border border-slate-200 dark:border-slate-700 my-auto transition-colors">
+            
+            <!-- Modal Header -->
+            <div class="px-6 py-4 theme-bg-primary text-white flex justify-between items-center">
+                <div class="flex items-center space-x-3">
+                    <i class="fa-solid fa-sliders text-xl text-amber-300"></i>
+                    <div>
+                        <h3 class="text-lg font-bold">Cài Đặt Hệ Thống & Giao Diện</h3>
+                        <p class="text-xs opacity-90">Tùy chỉnh thông tin trung tâm, mã QR thanh toán và màu sắc giao diện</p>
+                    </div>
+                </div>
+                <button onclick="closeModal('modal-settings')" class="text-white/80 hover:text-white text-2xl font-bold">&times;</button>
+            </div>
+
+            <!-- Modal Content Body -->
+            <form onsubmit="handleSaveSettings(event)" class="p-6 space-y-6">
+                
+                <!-- NHÓM 1: THÔNG TIN TRUNG TÂM -->
+                <div class="bg-slate-50 dark:bg-slate-900/50 p-4 rounded-xl border border-slate-200 dark:border-slate-700 space-y-3">
+                    <h4 class="text-sm font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-2">
+                        <i class="fa-solid fa-school text-emerald-600"></i> 1. Thông Tin Trung Tâm & Thương Hiệu
+                    </h4>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">TÊN TRUNG TÂM / LỚP HỌC</label>
+                            <input type="text" id="settings-center-name" required placeholder="Ví dụ: LỚP HỌC NGUYỄN DỊU" class="w-full border border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-white rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">TÊN WEBSITE / LOGO CHÂN TRANG</label>
+                            <input type="text" id="settings-website-name" required placeholder="Ví dụ: Trung tâm Gia sư" class="w-full border border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-white rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- NHÓM 2: CHỈNH SỬA MÃ QR -->
+                <div class="bg-slate-50 dark:bg-slate-900/50 p-4 rounded-xl border border-slate-200 dark:border-slate-700 space-y-3">
+                    <h4 class="text-sm font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-2">
+                        <i class="fa-solid fa-qrcode text-emerald-600"></i> 2. Quản Lý Mã QR Thanh Toán
+                    </h4>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">Tải lên hình ảnh mã QR ngân hàng của bạn hoặc nhập số tài khoản để hệ thống tự tạo mã.</p>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
+                        <div class="md:col-span-2 space-y-3">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">CÁCH 1: TẢI TỆP ẢNH QR CÁ NHÂN (PNG/JPG)</label>
+                                <input type="file" id="settings-qr-file" accept="image/*" onchange="handleSettingsQrUpload(event)" class="block w-full text-xs text-slate-500 dark:text-slate-400 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 dark:file:bg-emerald-950 dark:file:text-emerald-300 hover:file:bg-emerald-100">
+                            </div>
+                            <div class="text-xs text-slate-400 font-semibold text-center">- HOẶC -</div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">CÁCH 2: NHẬP SỐ TÀI KHOẢN / THÔNG TIN CHUYỂN KHOẢN</label>
+                                <input type="text" id="settings-qr-text" oninput="handleSettingsQrTextChange(this.value)" placeholder="Ví dụ: MBBANK 0912345678 NGUYEN VAN A" class="w-full border border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-white rounded-lg px-3 py-2 text-xs focus:ring-2 focus:ring-emerald-500">
+                            </div>
+                        </div>
+
+                        <!-- Khung Xem Trước QR -->
+                        <div class="bg-white dark:bg-slate-800 p-3 rounded-xl border border-slate-200 dark:border-slate-600 flex flex-col items-center justify-center text-center shadow-xs">
+                            <span class="text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">Xem trước Mã QR:</span>
+                            <div class="w-32 h-32 bg-slate-100 rounded-lg p-1.5 border border-slate-200 flex items-center justify-center">
+                                <img id="settings-qr-preview" src="" alt="Mã QR Preview" class="w-full h-full object-contain">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- NHÓM 3: TÙY CHỈNH GIAO DIỆN & MÀU SẮC -->
+                <div class="bg-slate-50 dark:bg-slate-900/50 p-4 rounded-xl border border-slate-200 dark:border-slate-700 space-y-4">
+                    <h4 class="text-sm font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-2">
+                        <i class="fa-solid fa-palette text-emerald-600"></i> 3. Chế Độ Sáng/Tối & Màu Chủ Đạo
+                    </h4>
+                    
+                    <!-- Chế độ sáng tối -->
+                    <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-700 pb-3">
+                        <div>
+                            <span class="text-xs font-bold text-slate-700 dark:text-slate-300 block">CHẾ ĐỘ GIAO DIỆN</span>
+                            <span class="text-[11px] text-slate-500 dark:text-slate-400">Chuyển đổi giữa chế độ Light Mode và Dark Mode</span>
+                        </div>
+                        <div class="flex bg-slate-200 dark:bg-slate-700 p-1 rounded-lg">
+                            <button type="button" onclick="setDarkMode(false)" id="btn-mode-light" class="px-3 py-1 rounded-md text-xs font-semibold transition flex items-center gap-1.5 bg-white text-slate-800 shadow-xs">
+                                <i class="fa-solid fa-sun text-amber-500"></i> Sáng
+                            </button>
+                            <button type="button" onclick="setDarkMode(true)" id="btn-mode-dark" class="px-3 py-1 rounded-md text-xs font-semibold transition flex items-center gap-1.5 text-slate-500 dark:text-slate-300">
+                                <i class="fa-solid fa-moon text-indigo-400"></i> Tối
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Tông màu chủ đạo ứng dụng -->
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-2">TÔNG MÀU CHỦ ĐẠO (APP ACCENT COLOR)</label>
+                        <div class="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                            <button type="button" data-accent="emerald" onclick="setAppAccent('emerald')" class="accent-picker-btn p-2 rounded-xl border-2 border-emerald-500 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-xs font-bold flex flex-col items-center gap-1">
+                                <span class="w-5 h-5 rounded-full bg-emerald-600 block"></span> Emerald
+                            </button>
+                            <button type="button" data-accent="blue" onclick="setAppAccent('blue')" class="accent-picker-btn p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold flex flex-col items-center gap-1">
+                                <span class="w-5 h-5 rounded-full bg-sky-600 block"></span> Sky Blue
+                            </button>
+                            <button type="button" data-accent="indigo" onclick="setAppAccent('indigo')" class="accent-picker-btn p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold flex flex-col items-center gap-1">
+                                <span class="w-5 h-5 rounded-full bg-indigo-600 block"></span> Indigo
+                            </button>
+                            <button type="button" data-accent="purple" onclick="setAppAccent('purple')" class="accent-picker-btn p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold flex flex-col items-center gap-1">
+                                <span class="w-5 h-5 rounded-full bg-purple-600 block"></span> Purple
+                            </button>
+                            <button type="button" data-accent="pink" onclick="setAppAccent('pink')" class="accent-picker-btn p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold flex flex-col items-center gap-1">
+                                <span class="w-5 h-5 rounded-full bg-pink-600 block"></span> Rose
+                            </button>
+                            <button type="button" data-accent="amber" onclick="setAppAccent('amber')" class="accent-picker-btn p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold flex flex-col items-center gap-1">
+                                <span class="w-5 h-5 rounded-full bg-amber-600 block"></span> Amber
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Action Footer Buttons -->
+                <div class="flex justify-end gap-3 border-t dark:border-slate-700 pt-4">
+                    <button type="button" onclick="closeModal('modal-settings')" class="px-5 py-2.5 border border-slate-300 dark:border-slate-600 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700">Hủy</button>
+                    <button type="submit" class="px-6 py-2.5 theme-bg-primary text-white rounded-xl text-xs font-bold shadow-md hover:opacity-90">Lưu Thiết Lập</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL POPUP ĐỔI MÃ QR TRỰC TIẾP (Z-INDEX Z-[90] HIỂN THỊ TRÊN CÙNG, GIAO DIỆN HIỆN ĐẠI & XEM TRƯỚC RÕ NÉT) -->
+    <div id="modal-qr-edit-direct" class="fixed inset-0 bg-black/80 z-[90] flex items-start justify-center hidden p-4 overflow-y-auto">
+        <div class="bg-white dark:bg-slate-800 rounded-3xl shadow-2xl w-full max-w-lg border-2 border-emerald-500 animate-fadeIn relative z-[91] overflow-hidden my-auto">
+            <!-- Modal Header -->
+            <div class="px-6 py-4 theme-bg-primary text-white flex justify-between items-center">
+                <div class="flex items-center space-x-3">
+                    <div class="w-9 h-9 rounded-xl bg-white/20 flex items-center justify-center backdrop-blur-xs">
+                        <i class="fa-solid fa-qrcode text-lg text-amber-300"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-base font-extrabold tracking-wide">Cập Nhật Mã QR Thanh Toán</h3>
+                        <p class="text-[11px] opacity-85">Thay đổi ảnh QR ngân hàng hiển thị trên phiếu học phí</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeDirectQrModal()" class="w-8 h-8 rounded-full bg-black/20 hover:bg-black/30 flex items-center justify-center text-white text-lg font-bold transition">&times;</button>
+            </div>
+
+            <form onsubmit="handleSaveDirectQr(event)" class="p-6 space-y-5">
+                
+                <!-- Khu vực Xem Trước QR Kích Thước Lớn -->
+                <div class="bg-slate-50 dark:bg-slate-900/60 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 flex flex-col items-center text-center relative">
+                    <span class="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                        <i class="fa-solid fa-eye text-emerald-600"></i> Xem Trước Mã QR Hiện Tại
+                    </span>
+                    
+                    <div class="qr-preview-frame relative p-2.5 bg-white rounded-2xl border-2 border-slate-200 dark:border-slate-600 shadow-md flex items-center justify-center group">
+                        <img id="direct-qr-preview" src="" alt="Mã QR Chuyển Khoản" class="w-48 h-48 sm:w-52 sm:h-52 object-contain rounded-xl transition duration-200">
+                        <div class="absolute inset-0 bg-black/40 rounded-2xl opacity-0 group-hover:opacity-100 flex items-center justify-center transition pointer-events-none text-white text-xs font-bold gap-1.5">
+                            <i class="fa-solid fa-expand text-base"></i> Kích thước sắc nét
+                        </div>
+                    </div>
+                    <span class="text-[11px] text-slate-400 mt-2 italic">Mã QR này sẽ hiển thị trực tiếp trên tất cả các phiếu thu học phí</span>
+                </div>
+
+                <!-- Lựa Chọn Cập Nhật -->
+                <div class="space-y-4">
+                    <!-- Option 1: File Upload -->
+                    <div class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-emerald-500 transition">
+                        <label class="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1 flex items-center gap-2">
+                            <span class="w-5 h-5 rounded-full theme-bg-primary text-white text-[10px] flex items-center justify-center font-black">1</span>
+                            TẢI ẢNH QR MỚI TỪ MÁY (PNG / JPG / WEBP)
+                        </label>
+                        <input type="file" id="direct-qr-file" accept="image/*" onchange="handleDirectQrUpload(event)" class="mt-1 block w-full text-xs text-slate-500 dark:text-slate-400 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-emerald-50 file:text-emerald-700 dark:file:bg-emerald-950 dark:file:text-emerald-300 hover:file:bg-emerald-100 cursor-pointer">
+                    </div>
+
+                    <div class="text-center text-xs text-slate-400 font-bold uppercase tracking-wider relative flex items-center justify-center">
+                        <span class="bg-white dark:bg-slate-800 px-3 z-10">hoặc tạo mã tự động</span>
+                        <div class="absolute w-full h-px bg-slate-200 dark:bg-slate-700 top-1/2"></div>
+                    </div>
+
+                    <!-- Option 2: Account text -->
+                    <div class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-emerald-500 transition">
+                        <label class="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1 flex items-center gap-2">
+                            <span class="w-5 h-5 rounded-full theme-bg-primary text-white text-[10px] flex items-center justify-center font-black">2</span>
+                            NHẬP SỐ TÀI KHOẢN & NGÂN HÀNG
+                        </label>
+                        <input type="text" id="direct-qr-text" oninput="handleDirectQrTextChange(this.value)" placeholder="Ví dụ: MBBANK 0912345678 NGUYEN VAN A" class="w-full border border-slate-300 dark:border-slate-600 dark:bg-slate-700 dark:text-white rounded-xl px-3 py-2 text-xs focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                </div>
+
+                <!-- Footer Action Buttons -->
+                <div class="flex items-center justify-end gap-3 pt-3 border-t dark:border-slate-700">
+                    <button type="button" onclick="closeDirectQrModal()" class="px-5 py-2.5 border border-slate-300 dark:border-slate-600 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition">Hủy</button>
+                    <button type="submit" class="px-6 py-2.5 theme-bg-primary text-white rounded-xl text-xs font-bold shadow-md hover:opacity-90 flex items-center gap-2 transition">
+                        <i class="fa-solid fa-floppy-disk"></i> Lưu Mã QR
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL 1: THÊM / SỬA HỌC SINH -->
+    <div id="modal-student" class="fixed inset-0 bg-black/50 z-50 flex items-start justify-center hidden p-4 overflow-y-auto">
+        <div class="bg-white dark:bg-slate-800 rounded-xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-6">
+            <div class="flex justify-between items-center mb-4 border-b dark:border-slate-700 pb-3">
+                <h3 class="text-lg font-bold text-slate-800 dark:text-white" id="modal-student-title">Thêm Học Sinh Mới</h3>
+                <button onclick="closeStudentModal()" class="text-slate-400 hover:text-slate-600 text-xl">&times;</button>
+            </div>
+            <form id="form-student" onsubmit="handleSaveStudent(event)">
+                <input type="hidden" id="student-id">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">HỌ VÀ TÊN *</label>
+                        <input type="text" id="student-name" required class="w-full border border-slate-300 dark:border-slate-600 dark:bg-slate-700 dark:text-white rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">LỚP HỌC *</label>
+                        <input type="text" id="student-class" required placeholder="Ví dụ: Lớp 6, Lớp 8" class="w-full border border-slate-300 dark:border-slate-600 dark:bg-slate-700 dark:text-white rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">TÊN PHỤ HUYNH</label>
+                        <input type="text" id="student-parent-name" class="w-full border border-slate-300 dark:border-slate-600 dark:bg-slate-700 dark:text-white rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">SỐ ĐIỆN THOẠI</label>
+                        <input type="tel" id="student-phone" class="w-full border border-slate-300 dark:border-slate-600 dark:bg-slate-700 dark:text-white rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                </div>
+                <div class="mb-4">
+                    <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">GHI CHÚ / TRƯỜNG HỌC</label>
+                    <input type="text" id="student-note" placeholder="Ví dụ: THCS Cầu Giấy A" class="w-full border border-slate-300 dark:border-slate-600 dark:bg-slate-700 dark:text-white rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500">
+                </div>
+
+                <!-- THÔNG TIN HỌC PHÍ & GIẢM TRỪ (để sẵn .000 đ giúp nhập nhanh) -->
+                <div class="mb-4 border-t dark:border-slate-700 pt-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                        <span class="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
+                            <i class="fa-solid fa-coins text-emerald-600"></i> Học Phí & Giảm Trừ
+                        </span>
+                        <span class="text-[11px] text-slate-500 dark:text-slate-400">Chỉ cần gõ số trước <b>.000</b> (VD: <code>150</code> = 150.000 đ)</span>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">ĐƠN GIÁ HỌC PHÍ / BUỔI *</label>
+                            <div class="money-thousand-group flex items-center border border-slate-300 dark:border-slate-600 rounded-lg overflow-hidden bg-white dark:bg-slate-700 focus-within:ring-2 focus-within:ring-emerald-500 transition">
+                                <input type="number" id="student-fee" required step="any" min="0" inputmode="decimal" placeholder="150" onfocus="this.select()" oninput="updateStudentFeePreview()" class="w-full px-3 py-2 text-sm text-right font-semibold bg-transparent text-slate-800 dark:text-white focus:outline-none">
+                                <span class="px-2.5 py-2 text-xs font-bold text-slate-500 dark:text-slate-300 bg-slate-100 dark:bg-slate-600 border-l border-slate-200 dark:border-slate-500 select-none whitespace-nowrap">.000 đ</span>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">NỢ THÁNG TRƯỚC</label>
+                            <div class="money-thousand-group flex items-center border border-slate-300 dark:border-slate-600 rounded-lg overflow-hidden bg-white dark:bg-slate-700 focus-within:ring-2 focus-within:ring-emerald-500 transition">
+                                <input type="number" id="student-debt" value="0" step="any" min="0" inputmode="decimal" placeholder="0" onfocus="this.select()" oninput="updateStudentFeePreview()" class="w-full px-3 py-2 text-sm text-right font-semibold bg-transparent text-slate-800 dark:text-white focus:outline-none">
+                                <span class="px-2.5 py-2 text-xs font-bold text-slate-500 dark:text-slate-300 bg-slate-100 dark:bg-slate-600 border-l border-slate-200 dark:border-slate-500 select-none whitespace-nowrap">.000 đ</span>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-rose-600 dark:text-rose-400 mb-1">
+                                <i class="fa-solid fa-tag mr-1"></i>GIẢM TRỪ / CHIẾT KHẤU (TỰ KHẤU TRỪ)
+                            </label>
+                            <div class="money-thousand-group flex items-center border border-rose-300 dark:border-rose-700 rounded-lg overflow-hidden bg-white dark:bg-slate-700 focus-within:ring-2 focus-within:ring-rose-500 transition">
+                                <input type="number" id="student-discount" value="0" step="any" min="0" inputmode="decimal" placeholder="0" onfocus="this.select()" oninput="updateStudentFeePreview()" class="w-full px-3 py-2 text-sm text-right font-bold bg-transparent text-rose-600 dark:text-rose-300 focus:outline-none">
+                                <span class="px-2.5 py-2 text-xs font-bold text-rose-600 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/60 border-l border-rose-200 dark:border-rose-800 select-none whitespace-nowrap">.000 đ</span>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">ĐÃ THU</label>
+                            <div class="money-thousand-group flex items-center border border-slate-300 dark:border-slate-600 rounded-lg overflow-hidden bg-white dark:bg-slate-700 focus-within:ring-2 focus-within:ring-emerald-500 transition">
+                                <input type="number" id="student-paid" value="0" step="any" min="0" inputmode="decimal" placeholder="0" onfocus="this.select()" oninput="updateStudentFeePreview()" class="w-full px-3 py-2 text-sm text-right font-semibold bg-transparent text-slate-800 dark:text-white focus:outline-none">
+                                <span class="px-2.5 py-2 text-xs font-bold text-slate-500 dark:text-slate-300 bg-slate-100 dark:bg-slate-600 border-l border-slate-200 dark:border-slate-500 select-none whitespace-nowrap">.000 đ</span>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- Xem trước quy đổi số tiền & khấu trừ -->
+                    <div id="student-fee-live-preview" class="mt-3 p-2.5 rounded-lg bg-emerald-50/70 dark:bg-slate-900/60 border border-emerald-200/70 dark:border-slate-700"></div>
+                </div>
+                
+                <!-- KHU VỰC THÊM LỊCH HỌC VÀ THỜI GIAN CỤ THỂ -->
+                <div class="mb-4 border-t dark:border-slate-700 pt-4">
+                    <div class="flex justify-between items-center mb-2">
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
+                            <i class="fa-solid fa-clock text-emerald-600"></i> Lịch Học & Thời Gian Cụ Thể Trong Tuần
+                        </label>
+                    </div>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400 mb-2">Các thứ trong lịch này sẽ được dùng để tự điền ngày học (B1, B2, ...) khi xuất Excel thống kê; buổi nào đã điểm danh "có mặt" sẽ được tích ☑.</p>
+                    
+                    <!-- Khung thêm thời gian nhanh -->
+                    <div class="bg-slate-50 dark:bg-slate-900/50 p-3 rounded-xl border border-slate-200 dark:border-slate-700 mb-3 space-y-2">
+                        <div class="grid grid-cols-12 gap-2 items-center text-xs">
+                            <div class="col-span-5 sm:col-span-4">
+                                <label class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">NGÀY TRONG TUẦN</label>
+                                <select id="sched-input-day" class="w-full border border-slate-300 dark:border-slate-600 dark:bg-slate-700 dark:text-white rounded-lg p-1.5 focus:ring-2 focus:ring-emerald-500">
+                                    <option value="Thu2">Thứ 2</option>
+                                    <option value="Thu3">Thứ 3</option>
+                                    <option value="Thu4">Thứ 4</option>
+                                    <option value="Thu5">Thứ 5</option>
+                                    <option value="Thu6">Thứ 6</option>
+                                    <option value="Thu7">Thứ 7</option>
+                                    <option value="CN">Chủ Nhật</option>
+                                </select>
+                            </div>
+                            <div class="col-span-3 sm:col-span-3">
+                                <label class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">GIỜ BẮT ĐẦU</label>
+                                <input type="time" id="sched-input-start" value="18:00" class="w-full border border-slate-300 dark:border-slate-600 dark:bg-slate-700 dark:text-white rounded-lg p-1.5 focus:ring-2 focus:ring-emerald-500 font-mono text-center">
+                            </div>
+                            <div class="col-span-3 sm:col-span-3">
+                                <label class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">GIỜ KẾT THÚC</label>
+                                <input type="time" id="sched-input-end" value="19:30" class="w-full border border-slate-300 dark:border-slate-600 dark:bg-slate-700 dark:text-white rounded-lg p-1.5 focus:ring-2 focus:ring-emerald-500 font-mono text-center">
+                            </div>
+                            <div class="col-span-1 sm:col-span-2 flex items-end">
+                                <button type="button" onclick="addScheduleItemFromForm()" class="w-full mt-5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-1.5 px-2 rounded-lg text-xs shadow-xs transition flex items-center justify-center gap-1" title="Thêm khung giờ">
+                                    <i class="fa-solid fa-plus"></i> <span class="hidden sm:inline">Thêm</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Danh sách các buổi học đã được chọn -->
+                    <div id="schedule-list-container" class="space-y-1.5 max-h-40 overflow-y-auto pr-1"></div>
+                </div>
+
+                <div class="flex justify-end gap-3 border-t dark:border-slate-700 pt-4">
+                    <button type="button" onclick="closeStudentModal()" class="px-4 py-2 border border-slate-300 dark:border-slate-600 rounded-lg text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-50">Hủy</button>
+                    <button type="submit" class="px-4 py-2 theme-bg-primary text-white rounded-lg text-sm font-medium hover:opacity-90">Lưu Hồ Sơ</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL 2: XEM HỒ SƠ HỌC SINH -->
+    <div id="modal-student-detail" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center hidden p-4">
+        <div class="bg-white dark:bg-slate-800 rounded-xl shadow-xl w-full max-w-lg p-6">
+            <div class="flex justify-between items-center mb-4 border-b dark:border-slate-700 pb-3">
+                <h3 class="text-lg font-bold text-slate-800 dark:text-white">Hồ Sơ Chi Tiết</h3>
+                <button onclick="closeModal('modal-student-detail')" class="text-slate-400 hover:text-slate-600 text-xl">&times;</button>
+            </div>
+            <div id="student-detail-content" class="space-y-3 text-sm text-slate-700 dark:text-slate-300"></div>
+            <div class="mt-6 border-t dark:border-slate-700 pt-4 flex justify-end">
+                <button onclick="closeModal('modal-student-detail')" class="px-4 py-2 bg-slate-200 dark:bg-slate-700 dark:text-slate-200 text-slate-700 rounded-lg">Đóng</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 3: XUẤT PHIẾU HỌC PHÍ THÀNH ẢNH (GIAO DIỆN MÃ QR NÂNG CẤP LỚN, RÕ NÉT & DỄ QUÉT) -->
+    <div id="modal-receipt" class="fixed inset-0 bg-black/60 z-50 flex items-start justify-center hidden p-4 overflow-y-auto">
+        <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl max-w-md w-full p-5 sm:p-6 my-auto">
+            <div class="flex justify-between items-center border-b dark:border-slate-700 pb-3 mb-4">
+                <h3 class="font-bold text-base text-slate-800 dark:text-white">Xuất Phiếu Học Phí Thành Ảnh</h3>
+                <button onclick="closeModal('modal-receipt')" class="text-slate-400 hover:text-slate-600 dark:hover:text-white text-2xl">&times;</button>
+            </div>
+
+            <!-- TÙY CHỌN TÔNG MÀU ĐỒNG BỘ CHO PHIẾU HỌC PHÍ -->
+            <div class="mb-4 bg-slate-50 dark:bg-slate-900/50 p-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs">
+                <span class="text-slate-700 dark:text-slate-300 font-bold block mb-2"><i class="fa-solid fa-palette text-emerald-600 mr-1"></i>Chọn tông màu đồng bộ cho phiếu:</span>
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                    <button type="button" data-card-theme="green" onclick="changeSyncedCardTheme('green')" class="card-theme-btn p-1.5 rounded-lg border border-emerald-300 bg-emerald-50 text-emerald-800 font-semibold text-[11px] hover:opacity-90">🟢 Xanh Lá</button>
+                    <button type="button" data-card-theme="blue" onclick="changeSyncedCardTheme('blue')" class="card-theme-btn p-1.5 rounded-lg border border-sky-300 bg-sky-50 text-sky-800 font-semibold text-[11px] hover:opacity-90">🔵 Xanh Dương</button>
+                    <button type="button" data-card-theme="purple" onclick="changeSyncedCardTheme('purple')" class="card-theme-btn p-1.5 rounded-lg border border-purple-300 bg-purple-50 text-purple-800 font-semibold text-[11px] hover:opacity-90">🔮 Tím Nhạt</button>
+                    <button type="button" data-card-theme="pink" onclick="changeSyncedCardTheme('pink')" class="card-theme-btn p-1.5 rounded-lg border border-pink-300 bg-pink-50 text-pink-800 font-semibold text-[11px] hover:opacity-90">🌸 Hồng Nhạt</button>
+                    <button type="button" data-card-theme="yellow" onclick="changeSyncedCardTheme('yellow')" class="card-theme-btn p-1.5 rounded-lg border border-amber-300 bg-amber-50 text-amber-800 font-semibold text-[11px] hover:opacity-90">🌕 Vàng Nhạt</button>
+                    <button type="button" data-card-theme="gray" onclick="changeSyncedCardTheme('gray')" class="card-theme-btn p-1.5 rounded-lg border border-slate-300 bg-slate-100 text-slate-800 font-semibold text-[11px] hover:opacity-90">⚪ Trắng Xám</button>
+                </div>
+            </div>
+
+            <!-- ĐIỀU CHỈNH NHANH GIẢM TRỪ TRƯỚC KHI XUẤT ẢNH (KHÔNG CHỤP VÀO ẢNH) -->
+            <div class="mb-4 bg-rose-50/70 dark:bg-rose-950/30 p-3 rounded-xl border border-rose-200 dark:border-rose-800/80 flex items-center justify-between gap-3 text-xs">
+                <div>
+                    <span class="text-rose-700 dark:text-rose-300 font-bold block"><i class="fa-solid fa-tag mr-1"></i>Giảm trừ / Chiết khấu:</span>
+                    <span class="text-[11px] text-slate-500 dark:text-slate-400">Tự khấu trừ & hiển thị trên phiếu</span>
+                </div>
+                <div class="money-thousand-group flex items-center w-36 border border-rose-300 dark:border-rose-700 rounded-lg overflow-hidden bg-white dark:bg-slate-800 focus-within:ring-2 focus-within:ring-rose-500">
+                    <input type="number" id="receipt-quick-discount" value="0" step="any" min="0" inputmode="decimal" onfocus="this.select()" oninput="handleReceiptQuickDiscountInput(this.value)" class="w-full px-2.5 py-1.5 text-sm text-right font-bold bg-transparent text-rose-600 dark:text-rose-300 focus:outline-none">
+                    <span class="px-2 py-1.5 text-xs font-bold text-rose-600 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/70 border-l border-rose-200 dark:border-rose-800 select-none whitespace-nowrap">.000 đ</span>
+                </div>
+            </div>
+
+            <!-- VÙNG PHIẾU HỌC PHÍ XUẤT ẢNH (BỐ CỤC CHUẨN ĐẸP, CHỐNG LỆCH Ô & TỐI GIẢN MÃ QR) -->
+            <div id="receipt-card-container" class="p-2 bg-slate-100 dark:bg-slate-900 rounded-2xl flex justify-center">
+                <div id="receipt-card" class="card-theme-green rounded-2xl overflow-hidden shadow-lg w-full max-w-[400px] mx-auto transition-all bg-white">
+                    
+                    <!-- Header Banner -->
+                    <div id="receipt-header-banner" class="receipt-header-styled relative h-32 flex flex-col justify-center items-center text-center p-4 text-white">
+                        <div class="relative z-10">
+                            <h3 class="text-xs font-semibold tracking-widest uppercase text-white/90 drop-shadow-md" id="receipt-display-center-name">LỚP HỌC NGUYỄN DỊU</h3>
+                            <h2 class="text-xl font-black tracking-wide my-0.5 drop-shadow-lg text-white">PHIẾU HỌC PHÍ</h2>
+                            <p class="text-xs font-medium text-white/90 drop-shadow-md" id="receipt-month-title">Tháng 11</p>
+                        </div>
+                    </div>
+
+                    <!-- Nội dung chi tiết phiếu thu -->
+                    <div class="p-5 space-y-3 bg-white">
+                        <table class="w-full text-xs border-collapse table-fixed">
+                            <tbody>
+                                <tr class="border-b border-slate-100">
+                                    <td class="py-2 text-slate-500 font-medium whitespace-nowrap w-28 text-left">
+                                        <i class="fa-regular fa-user card-accent-text mr-1.5"></i>Học sinh:
+                                    </td>
+                                    <td id="receipt-student-name" class="py-2 font-bold text-slate-800 text-right text-sm truncate">Vũ Thị Yến Nhi</td>
+                                </tr>
+                                <tr class="border-b border-slate-100">
+                                    <td class="py-2 text-slate-500 font-medium whitespace-nowrap text-left">
+                                        <i class="fa-solid fa-coins card-accent-text mr-1.5"></i>Học phí / buổi:
+                                    </td>
+                                    <td id="receipt-unit-price" class="py-2 font-bold text-slate-800 text-right text-sm whitespace-nowrap">150.000 đ</td>
+                                </tr>
+                                <tr class="border-b border-slate-100">
+                                    <td class="py-2 text-slate-500 font-medium whitespace-nowrap text-left">
+                                        <i class="fa-regular fa-calendar-check card-accent-text mr-1.5"></i>Số buổi học:
+                                    </td>
+                                    <td id="receipt-session-count" class="py-2 font-bold text-slate-800 text-right text-sm whitespace-nowrap">1 buổi</td>
+                                </tr>
+                                <tr class="border-b border-slate-100">
+                                    <td class="py-2 text-slate-500 font-medium whitespace-nowrap text-left align-top">
+                                        <i class="fa-regular fa-calendar-days card-accent-text mr-1.5"></i>Ngày đi học:
+                                    </td>
+                                    <td class="py-2 text-right">
+                                        <div id="receipt-attendance-badges" class="flex flex-wrap justify-end items-center gap-1.5 max-w-[220px] ml-auto"></div>
+                                    </td>
+                                </tr>
+                                <tr id="receipt-subtotal-row" class="border-b border-slate-100 hidden">
+                                    <td class="py-2 text-slate-500 font-medium whitespace-nowrap text-left">
+                                        <i class="fa-solid fa-calculator card-accent-text mr-1.5"></i>Học phí tạm tính:
+                                    </td>
+                                    <td id="receipt-subtotal-amount" class="py-2 font-semibold text-slate-700 text-right text-sm whitespace-nowrap">0 đ</td>
+                                </tr>
+                                <tr id="receipt-debt-row" class="border-b border-slate-100 hidden">
+                                    <td class="py-2 text-slate-500 font-medium whitespace-nowrap text-left">
+                                        <i class="fa-solid fa-clock-rotate-left text-amber-500 mr-1.5"></i>Nợ tháng trước:
+                                    </td>
+                                    <td id="receipt-debt-amount" class="py-2 font-bold text-amber-600 text-right text-sm whitespace-nowrap">+0 đ</td>
+                                </tr>
+                                <tr id="receipt-discount-row" class="border-b border-slate-100 hidden">
+                                    <td class="py-2 text-rose-600 font-semibold whitespace-nowrap text-left">
+                                        <i class="fa-solid fa-tag text-rose-500 mr-1.5"></i>Giảm trừ / Chiết khấu:
+                                    </td>
+                                    <td id="receipt-discount-amount" class="py-2 font-extrabold text-rose-600 text-right text-sm whitespace-nowrap">-0 đ</td>
+                                </tr>
+                                <tr id="receipt-paid-row" class="border-b border-slate-100 hidden">
+                                    <td class="py-2 text-emerald-700 font-medium whitespace-nowrap text-left">
+                                        <i class="fa-solid fa-circle-check text-emerald-600 mr-1.5"></i>Đã thanh toán:
+                                    </td>
+                                    <td id="receipt-paid-amount" class="py-2 font-bold text-emerald-600 text-right text-sm whitespace-nowrap">-0 đ</td>
+                                </tr>
+                            </tbody>
+                        </table>
+
+                        <!-- Khung Tổng học phí viền màu đồng bộ -->
+                        <div class="card-highlight-box receipt-total-box rounded-xl my-3 shadow-xs">
+                            <p class="receipt-total-label font-bold uppercase tracking-wider card-accent-text" id="receipt-total-label">TỔNG HỌC PHÍ</p>
+                            <p class="receipt-total-amount font-black tracking-tight card-amount-text" id="receipt-total-amount">150.000 đ</p>
+                        </div>
+
+                        <!-- KHUNG MÃ QR THANH TOÁN TỐI GIẢN (CHỈ HIỂN THỊ HÌNH ẢNH MÃ QR) -->
+                        <div class="card-highlight-box rounded-xl p-3 text-center flex flex-col items-center justify-center my-2 shadow-xs relative">
+                            <div class="qr-code-wrapper relative w-44 h-44 bg-white p-2 rounded-xl border border-slate-200 shadow-sm flex items-center justify-center cursor-pointer hover:scale-[1.01] transition" onclick="openDirectQrModal()" title="Bấm vào đây để chỉnh sửa hoặc đổi mã QR">
+                                <img id="receipt-qr-code" src="" alt="Mã QR Thanh Toán" class="w-full h-full object-contain rounded-lg">
+                            </div>
+                            
+                            <div id="receipt-qr-text-info" class="hidden"></div>
+
+                            <!-- NÚT BẤM CHỈNH SỬA QR (TỰ ĐỘNG ẨN KHI XUẤT ẢNH) -->
+                            <button id="btn-edit-qr" onclick="openDirectQrModal()" type="button" class="mt-2.5 w-full theme-bg-primary text-white font-bold text-xs py-2 px-3 rounded-lg shadow-xs transition flex items-center justify-center gap-2 hover:opacity-90">
+                                <i class="fa-solid fa-pen-to-square text-amber-300 text-xs"></i>
+                                <span>Chỉnh Sửa / Đổi Mã QR Này</span>
+                            </button>
+                        </div>
+
+                        <div class="text-center pt-1 text-[10px] text-slate-400 font-semibold tracking-wide uppercase" id="receipt-display-website">
+                            Trung tâm Gia sư
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Nút Tải Xuống -->
+            <div class="mt-4 flex justify-end gap-3 border-t dark:border-slate-700 pt-3">
+                <button onclick="closeModal('modal-receipt')" class="px-4 py-2 text-sm border border-slate-300 dark:border-slate-600 dark:text-slate-300 rounded-lg text-slate-600 hover:bg-slate-50">Đóng</button>
+                <button onclick="downloadReceiptAsImage()" class="px-5 py-2 text-sm theme-bg-primary text-white font-semibold rounded-lg shadow flex items-center gap-2 hover:opacity-90">
+                    <i class="fa-solid fa-download"></i> Tải Phiếu Ảnh (PNG HD)
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 4: PHIẾU NHẬN XÉT -->
+    <div id="modal-review-card" class="fixed inset-0 bg-black/60 z-50 flex items-start justify-center hidden p-4 overflow-y-auto">
+        <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl max-w-md w-full p-5 sm:p-6 my-auto">
+            <div class="flex justify-between items-center border-b dark:border-slate-700 pb-3 mb-4">
+                <h3 class="font-bold text-base text-slate-800 dark:text-white">Phiếu Nhận Xét Học Tập (Dạng Ảnh)</h3>
+                <button onclick="closeModal('modal-review-card')" class="text-slate-400 hover:text-slate-600 dark:hover:text-white text-2xl">&times;</button>
+            </div>
+
+            <!-- TÙY CHỌN TÔNG MÀU ĐỒNG BỘ -->
+            <div class="mb-4 bg-slate-50 dark:bg-slate-900/50 p-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs">
+                <span class="text-slate-700 dark:text-slate-300 font-bold block mb-2"><i class="fa-solid fa-paint-roller text-emerald-600 mr-1"></i>Chọn tông màu nhận xét đồng bộ:</span>
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                    <button type="button" data-card-theme="green" onclick="changeSyncedCardTheme('green')" class="card-theme-btn p-1.5 rounded-lg border border-emerald-300 bg-emerald-50 text-emerald-800 font-semibold text-[11px] hover:opacity-90">🟢 Xanh Lá</button>
+                    <button type="button" data-card-theme="blue" onclick="changeSyncedCardTheme('blue')" class="card-theme-btn p-1.5 rounded-lg border border-sky-300 bg-sky-50 text-sky-800 font-semibold text-[11px] hover:opacity-90">🔵 Xanh Dương</button>
+                    <button type="button" data-card-theme="purple" onclick="changeSyncedCardTheme('purple')" class="card-theme-btn p-1.5 rounded-lg border border-purple-300 bg-purple-50 text-purple-800 font-semibold text-[11px] hover:opacity-90">🔮 Tím Nhạt</button>
+                    <button type="button" data-card-theme="pink" onclick="changeSyncedCardTheme('pink')" class="card-theme-btn p-1.5 rounded-lg border border-pink-300 bg-pink-50 text-pink-800 font-semibold text-[11px] hover:opacity-90">🌸 Hồng Nhạt</button>
+                    <button type="button" data-card-theme="yellow" onclick="changeSyncedCardTheme('yellow')" class="card-theme-btn p-1.5 rounded-lg border border-amber-300 bg-amber-50 text-amber-800 font-semibold text-[11px] hover:opacity-90">🌕 Vàng Nhạt</button>
+                    <button type="button" data-card-theme="gray" onclick="changeSyncedCardTheme('gray')" class="card-theme-btn p-1.5 rounded-lg border border-slate-300 bg-slate-100 text-slate-800 font-semibold text-[11px] hover:opacity-90">⚪ Trắng Xám</button>
+                </div>
+            </div>
+
+            <!-- Khung Ảnh Phiếu Nhận Xét -->
+            <div id="review-card-export" class="card-theme-green rounded-2xl p-6 shadow-md relative overflow-hidden max-w-[380px] mx-auto border transition-all">
+                <!-- Banner Header -->
+                <div class="border-b border-current pb-3 mb-4 text-center opacity-90">
+                    <p class="text-[10px] font-bold tracking-widest uppercase" id="review-card-center-name">LỚP HỌC NGUYỄN DỊU</p>
+                    <h2 class="text-xl font-black mt-0.5">PHIẾU NHẬN XÉT HỌC TẬP</h2>
+                </div>
+
+                <!-- Chi tiết học sinh & Ngày -->
+                <div class="bg-white/70 rounded-xl p-3.5 mb-4 space-y-2 border border-white/60 text-xs shadow-xs">
+                    <div class="flex justify-between items-center">
+                        <span class="font-medium opacity-80">Học sinh:</span>
+                        <span class="font-bold text-sm" id="review-card-student">--</span>
+                    </div>
+                    <div class="flex justify-between items-center">
+                        <span class="font-medium opacity-80">Ngày học:</span>
+                        <span class="font-bold font-mono" id="review-card-date">--</span>
+                    </div>
+                </div>
+
+                <!-- Khung Nội Dung Nhận Xét -->
+                <div class="bg-white rounded-xl p-4 shadow-xs mb-4 border border-white/80">
+                    <p class="text-[10px] font-bold uppercase tracking-wider mb-1.5 flex items-center gap-1 opacity-80 card-accent-text">
+                        <i class="fa-solid fa-quote-left"></i> ĐÁNH GIÁ CỦA GIÁO VIÊN
+                    </p>
+                    <p class="text-sm leading-relaxed font-medium whitespace-pre-line text-slate-700" id="review-card-text">--</p>
+                </div>
+
+                <!-- Footer -->
+                <div class="flex justify-between items-center pt-2 text-[10px] opacity-70 border-t border-current font-semibold">
+                    <span>Cảm ơn sự hợp tác của Phụ Huynh!</span>
+                    <span id="review-card-website">Trung tâm Gia sư</span>
+                </div>
+            </div>
+
+            <div class="mt-5 flex justify-end gap-3 border-t dark:border-slate-700 pt-3">
+                <button onclick="closeModal('modal-review-card')" class="px-4 py-2 text-sm border border-slate-300 dark:border-slate-600 dark:text-slate-300 rounded-lg text-slate-600">Đóng</button>
+                <button onclick="downloadReviewCardAsImage()" class="px-5 py-2 text-sm theme-bg-primary text-white font-semibold rounded-lg shadow flex items-center gap-2 hover:opacity-90">
+                    <i class="fa-solid fa-download"></i> Tải Phiếu Ảnh (PNG HD)
+                </button>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- MODAL 5: CHỈNH NHANH GIẢM TRỪ / NỢ / ĐÃ THU (NHẬP SỐ TRƯỚC .000 Đ) -->
+    <div id="modal-quick-finance" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center hidden p-4">
+        <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-200 dark:border-slate-700 animate-fadeIn">
+            <div class="px-5 py-3.5 theme-bg-primary text-white flex justify-between items-center">
+                <div>
+                    <h3 class="text-base font-bold flex items-center gap-2">
+                        <i class="fa-solid fa-tag text-amber-300"></i> Điều Chỉnh Giảm Trừ & Công Nợ
+                    </h3>
+                    <p class="text-[11px] opacity-90" id="qf-student-name">--</p>
+                </div>
+                <button type="button" onclick="closeModal('modal-quick-finance')" class="text-white/80 hover:text-white text-2xl font-bold">&times;</button>
+            </div>
+            <form onsubmit="handleSaveQuickFinance(event)" class="p-5 space-y-4">
+                <input type="hidden" id="qf-student-id">
+                <p class="text-[11px] text-slate-500 dark:text-slate-400">Chỉ cần nhập phần số trước <b>.000</b> (VD: nhập <code>50</code> = 50.000 đ). Phần giảm trừ sẽ tự động khấu trừ vào tổng học phí.</p>
+                
+                <div>
+                    <label class="block text-xs font-bold text-rose-600 dark:text-rose-400 mb-1">
+                        <i class="fa-solid fa-tag mr-1"></i>GIẢM TRỪ / CHIẾT KHẤU
+                    </label>
+                    <div class="money-thousand-group flex items-center border border-rose-300 dark:border-rose-700 rounded-lg overflow-hidden bg-white dark:bg-slate-700 focus-within:ring-2 focus-within:ring-rose-500">
+                        <input type="number" id="qf-discount" value="0" step="any" min="0" inputmode="decimal" onfocus="this.select()" oninput="updateQuickFinancePreview()" class="w-full px-3 py-2 text-sm text-right font-bold bg-transparent text-rose-600 dark:text-rose-300 focus:outline-none">
+                        <span class="px-3 py-2 text-xs font-bold text-rose-600 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/60 border-l border-rose-200 dark:border-rose-800 select-none whitespace-nowrap">.000 đ</span>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">NỢ THÁNG TRƯỚC</label>
+                        <div class="money-thousand-group flex items-center border border-slate-300 dark:border-slate-600 rounded-lg overflow-hidden bg-white dark:bg-slate-700 focus-within:ring-2 focus-within:ring-emerald-500">
+                            <input type="number" id="qf-debt" value="0" step="any" min="0" inputmode="decimal" onfocus="this.select()" oninput="updateQuickFinancePreview()" class="w-full px-2.5 py-2 text-sm text-right font-semibold bg-transparent text-slate-800 dark:text-white focus:outline-none">
+                            <span class="px-2 py-2 text-xs font-bold text-slate-500 dark:text-slate-300 bg-slate-100 dark:bg-slate-600 border-l border-slate-200 dark:border-slate-500 select-none whitespace-nowrap">.000 đ</span>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">ĐÃ THU</label>
+                        <div class="money-thousand-group flex items-center border border-slate-300 dark:border-slate-600 rounded-lg overflow-hidden bg-white dark:bg-slate-700 focus-within:ring-2 focus-within:ring-emerald-500">
+                            <input type="number" id="qf-paid" value="0" step="any" min="0" inputmode="decimal" onfocus="this.select()" oninput="updateQuickFinancePreview()" class="w-full px-2.5 py-2 text-sm text-right font-semibold bg-transparent text-slate-800 dark:text-white focus:outline-none">
+                            <span class="px-2 py-2 text-xs font-bold text-slate-500 dark:text-slate-300 bg-slate-100 dark:bg-slate-600 border-l border-slate-200 dark:border-slate-500 select-none whitespace-nowrap">.000 đ</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="qf-live-preview" class="bg-slate-50 dark:bg-slate-900/60 p-3 rounded-xl border border-slate-200 dark:border-slate-700 space-y-1"></div>
+
+                <div class="flex justify-end gap-2.5 pt-2 border-t dark:border-slate-700">
+                    <button type="button" onclick="closeModal('modal-quick-finance')" class="px-4 py-2 text-xs font-semibold border border-slate-300 dark:border-slate-600 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700">Hủy</button>
+                    <button type="submit" class="px-5 py-2 text-xs font-bold theme-bg-primary text-white rounded-lg shadow hover:opacity-90">Lưu & Khấu Trừ</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+
+    <!-- MODAL 6: ĐỒNG BỘ 2 MÁY MIỄN PHÍ (FIREBASE RTDB) & SAO LƯU JSON -->
+    <div id="modal-sync" class="fixed inset-0 bg-black/60 z-50 flex items-start justify-center hidden p-4 overflow-y-auto">
+        <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-xl overflow-hidden border border-slate-200 dark:border-slate-700 my-auto animate-fadeIn">
+            <div class="px-6 py-4 theme-bg-primary text-white flex justify-between items-center">
+                <div class="flex items-center space-x-3">
+                    <div class="w-9 h-9 rounded-xl bg-white/20 flex items-center justify-center">
+                        <i class="fa-solid fa-cloud-arrow-up text-lg text-amber-300"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-base font-bold">Đồng Bộ Dữ Liệu 2 Máy (Miễn Phí)</h3>
+                        <p class="text-[11px] opacity-90">Tự động đồng bộ Học sinh, Điểm danh, Giảm trừ, Nhận xét & Mã QR</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeModal('modal-sync')" class="text-white/80 hover:text-white text-2xl font-bold">&times;</button>
+            </div>
+
+            <div class="p-5 sm:p-6 space-y-5">
+                <!-- Banner trạng thái -->
+                <div id="sync-modal-status-banner"></div>
+
+                <!-- PHẦN 1: ĐỒNG BỘ TỰ ĐỘNG QUA FIREBASE -->
+                <form onsubmit="handleConnectSync(event)" class="bg-slate-50 dark:bg-slate-900/50 p-4 rounded-xl border border-slate-200 dark:border-slate-700 space-y-3.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <h4 class="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
+                            <i class="fa-solid fa-bolt text-amber-500"></i> 1. Đồng Bộ Thời Gian Thực (Firebase Miễn Phí)
+                        </h4>
+                        <button type="button" id="btn-sync-disconnect" onclick="disconnectCloudSync()" class="hidden text-[11px] font-semibold text-rose-600 dark:text-rose-400 hover:underline">
+                            Ngắt kết nối
+                        </button>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">LINK FIREBASE REALTIME DATABASE *</label>
+                        <input type="url" id="sync-firebase-url" required placeholder="https://ten-du-an-default-rtdb.asia-southeast1.firebasedatabase.app" class="w-full border border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-white rounded-lg px-3 py-2 text-xs font-mono focus:ring-2 focus:ring-emerald-500">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">MÃ PHÒNG BÍ MẬT (2 MÁY NHẬP GIỐNG NHAU) *</label>
+                        <input type="text" id="sync-room-code" required placeholder="VD: lop-hoc-nguyen-diu-2026" class="w-full border border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-white rounded-lg px-3 py-2 text-xs font-mono focus:ring-2 focus:ring-emerald-500">
+                        <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Chỉ dùng chữ không dấu, số và dấu gạch ngang. Ai biết mã phòng này sẽ dùng chung dữ liệu.</p>
+                    </div>
+
+                    <div class="flex flex-wrap gap-2 pt-1">
+                        <button type="submit" class="flex-1 theme-bg-primary text-white py-2 px-4 rounded-lg text-xs font-bold shadow hover:opacity-90 flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-link"></i> Lưu & Bật Đồng Bộ
+                        </button>
+                    </div>
+
+                    <!-- Các nút đồng bộ thủ công khi đã kết nối -->
+                    <div id="sync-manual-actions" class="hidden grid grid-cols-2 gap-2 pt-2 border-t border-slate-200 dark:border-slate-700">
+                        <button type="button" onclick="pushLocalToCloud(false)" class="px-3 py-2 rounded-lg text-xs font-semibold bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-cloud-arrow-up text-emerald-600"></i> Đẩy máy này lên
+                        </button>
+                        <button type="button" onclick="pullCloudToLocal(false, true)" class="px-3 py-2 rounded-lg text-xs font-semibold bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-cloud-arrow-down text-sky-600"></i> Tải từ đám mây về
+                        </button>
+                    </div>
+                </form>
+
+                <!-- LINK 1 CHẠM CHO MÁY 2 -->
+                <div id="sync-device2-box" class="hidden bg-emerald-50/70 dark:bg-emerald-950/30 p-4 rounded-xl border border-emerald-200 dark:border-emerald-800 space-y-2.5">
+                    <div class="text-xs font-bold text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5">
+                        <i class="fa-solid fa-paper-plane"></i> Gửi Link Kết Nối 1 Chạm Cho Máy 2
+                    </div>
+                    <p class="text-[11px] text-slate-600 dark:text-slate-300">Gửi link này qua Zalo cho máy thứ 2 (hoặc người dùng chung). Họ chỉ cần bấm mở 1 lần là tự động kết nối và nhận toàn bộ dữ liệu mà không cần cài đặt gì thêm.</p>
+                    <div class="flex gap-2">
+                        <input type="text" id="sync-device2-link" readonly class="flex-1 bg-white dark:bg-slate-800 border border-emerald-300 dark:border-emerald-700 rounded-lg px-2.5 py-1.5 text-[11px] font-mono text-slate-600 dark:text-slate-300">
+                        <button type="button" onclick="copyDevice2SyncLink()" class="px-3.5 py-1.5 theme-bg-primary text-white rounded-lg text-xs font-bold hover:opacity-90 whitespace-nowrap flex items-center gap-1.5">
+                            <i class="fa-solid fa-copy"></i> Sao chép
+                        </button>
+                    </div>
+                </div>
+
+                <!-- HƯỚNG DẪN TẠO LINK FIREBASE TRONG 2 PHÚT -->
+                <details class="bg-slate-50 dark:bg-slate-900/40 rounded-xl border border-slate-200 dark:border-slate-700 text-xs">
+                    <summary class="px-4 py-3 font-bold text-slate-700 dark:text-slate-200 cursor-pointer flex items-center justify-between select-none">
+                        <span><i class="fa-solid fa-circle-question text-indigo-500 mr-1.5"></i>Chưa có Link Firebase? Xem hướng dẫn tạo miễn phí (2 phút)</span>
+                        <i class="fa-solid fa-chevron-down text-slate-400"></i>
+                    </summary>
+                    <div class="px-4 pb-4 pt-1 space-y-2 text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed border-t border-slate-200 dark:border-slate-700">
+                        <p><b>Bước 1:</b> Truy cập <code>console.firebase.google.com</code> bằng Gmail → bấm <b>Add project</b> → đặt tên bất kỳ → tắt Google Analytics → <b>Create project</b>.</p>
+                        <p><b>Bước 2:</b> Menu bên trái chọn <b>Build → Realtime Database</b> → <b>Create Database</b> → chọn <b>Singapore (asia-southeast1)</b> → chọn <b>Start in test mode</b> → <b>Enable</b>.</p>
+                        <p><b>Bước 3:</b> Chọn thẻ <b>Rules</b>, dán đoạn bên dưới rồi bấm <b>Publish</b> (để dùng vĩnh viễn không bị hết hạn sau 30 ngày):</p>
+                        <div class="relative">
+                            <pre class="bg-slate-900 text-emerald-300 p-2.5 rounded-lg text-[10px] overflow-x-auto font-mono">{
+  "rules": {
+    "rooms": {
+      "$roomId": { ".read": true, ".write": true }
+    }
+  }
+}</pre>
+                            <button type="button" onclick="copyFirebaseRules()" class="absolute top-2 right-2 px-2 py-1 bg-white/15 hover:bg-white/25 text-white rounded text-[10px] font-semibold">Sao chép Rules</button>
+                        </div>
+                        <p><b>Bước 4:</b> Quay lại thẻ <b>Data</b>, chép đường link dạng <code>https://...firebasedatabase.app</code> dán vào ô phía trên là xong!</p>
+                    </div>
+                </details>
+
+                <!-- PHẦN 2: SAO LƯU / CHUYỂN DỮ LIỆU NHANH BẰNG FILE JSON -->
+                <div class="bg-slate-50 dark:bg-slate-900/50 p-4 rounded-xl border border-slate-200 dark:border-slate-700 space-y-2.5">
+                    <h4 class="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
+                        <i class="fa-solid fa-file-export text-sky-600"></i> 2. Sao Lưu & Chuyển Máy Nhanh Bằng File (.JSON)
+                    </h4>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400">Dùng để sao lưu dự phòng hoặc gửi nhanh toàn bộ dữ liệu sang máy khác mà không cần tài khoản Firebase.</p>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <button type="button" onclick="exportDataBackupJson()" class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-download text-emerald-600"></i> Xuất File Sao Lưu (.json)
+                        </button>
+                        <label class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center justify-center gap-1.5 cursor-pointer">
+                            <i class="fa-solid fa-upload text-sky-600"></i> Nhập File Khôi Phục (.json)
+                            <input type="file" accept=".json,application/json" onchange="importDataBackupJson(event)" class="hidden">
+                        </label>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="js/data.js"></script>
+    <script src="js/ui.js"></script>
+    <script src="js/sync.js"></script>
+    <script src="js/app.js"></script>
+</body>
+</html>
