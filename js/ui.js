@@ -230,6 +230,127 @@ function removeScheduleItemFromForm(index) {
     renderScheduleListInForm();
 }
 
+// ---------------- CHỌN THÁNG ÁP DỤNG GIẢM TRỪ TRONG FORM HỌC SINH ----------------
+
+let currentFormDiscountMonths = [];
+let currentDiscountPickerYear = new Date().getFullYear();
+
+function getActiveTuitionMonth() {
+    const el = document.getElementById('tuition-month-filter');
+    return (el && el.value) ? el.value : new Date().toISOString().slice(0, 7);
+}
+
+function getSelectedDiscountScope() {
+    const checked = document.querySelector('input[name="student-discount-scope"]:checked');
+    return checked && checked.value === 'months' ? 'months' : 'all';
+}
+
+function setSelectedDiscountScope(scope) {
+    const val = scope === 'months' ? 'months' : 'all';
+    document.querySelectorAll('input[name="student-discount-scope"]').forEach(r => {
+        r.checked = (r.value === val);
+    });
+}
+
+function handleDiscountScopeChange() {
+    const scope = getSelectedDiscountScope();
+    const picker = document.getElementById('student-discount-months-picker');
+    if (picker) {
+        picker.classList.toggle('hidden', scope !== 'months');
+    }
+    // Nếu vừa chuyển sang "Chỉ các tháng đã chọn" và chưa có tháng nào, gợi ý chọn sẵn tháng đang xem
+    if (scope === 'months' && currentFormDiscountMonths.length === 0) {
+        const activeMonth = getActiveTuitionMonth();
+        if (/^\d{4}-\d{2}$/.test(activeMonth)) {
+            currentFormDiscountMonths = [activeMonth];
+            currentDiscountPickerYear = parseInt(activeMonth.split('-')[0], 10) || currentDiscountPickerYear;
+        }
+    }
+    renderDiscountMonthsGrid();
+    updateStudentFeePreview();
+}
+
+function changeDiscountPickerYear(delta) {
+    currentDiscountPickerYear += delta;
+    renderDiscountMonthsGrid();
+}
+
+function toggleDiscountMonth(ym) {
+    if (!/^\d{4}-\d{2}$/.test(ym)) return;
+    const idx = currentFormDiscountMonths.indexOf(ym);
+    if (idx >= 0) {
+        currentFormDiscountMonths.splice(idx, 1);
+    } else {
+        currentFormDiscountMonths.push(ym);
+    }
+    currentFormDiscountMonths = normalizeDiscountMonths(currentFormDiscountMonths);
+    renderDiscountMonthsGrid();
+    updateStudentFeePreview();
+}
+
+function selectActiveFilterDiscountMonth() {
+    const activeMonth = getActiveTuitionMonth();
+    if (!/^\d{4}-\d{2}$/.test(activeMonth)) return;
+    if (!currentFormDiscountMonths.includes(activeMonth)) {
+        currentFormDiscountMonths.push(activeMonth);
+        currentFormDiscountMonths = normalizeDiscountMonths(currentFormDiscountMonths);
+    }
+    currentDiscountPickerYear = parseInt(activeMonth.split('-')[0], 10) || currentDiscountPickerYear;
+    renderDiscountMonthsGrid();
+    updateStudentFeePreview();
+}
+
+function clearSelectedDiscountMonths() {
+    currentFormDiscountMonths = [];
+    renderDiscountMonthsGrid();
+    updateStudentFeePreview();
+}
+
+function renderDiscountMonthsGrid() {
+    const yearEl = document.getElementById('student-discount-picker-year');
+    const gridEl = document.getElementById('student-discount-months-grid');
+    const tagsEl = document.getElementById('student-discount-selected-tags');
+    if (!gridEl) return;
+
+    if (yearEl) yearEl.innerText = `Năm ${currentDiscountPickerYear}`;
+
+    const activeMonth = getActiveTuitionMonth();
+    let html = '';
+    for (let m = 1; m <= 12; m++) {
+        const mm = String(m).padStart(2, '0');
+        const ym = `${currentDiscountPickerYear}-${mm}`;
+        const active = currentFormDiscountMonths.includes(ym);
+        const isCurrent = ym === activeMonth;
+        html += `
+            <button type="button" onclick="toggleDiscountMonth('${ym}')"
+                class="py-1.5 px-2 rounded-lg text-xs font-bold border transition relative ${
+                    active
+                        ? 'bg-rose-600 text-white border-rose-600 shadow-xs'
+                        : isCurrent
+                            ? 'bg-white dark:bg-slate-700 text-rose-700 dark:text-rose-300 border-rose-300 dark:border-rose-700 hover:bg-rose-50 dark:hover:bg-rose-900/30'
+                            : 'bg-white dark:bg-slate-700 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-600 hover:border-rose-400'
+                }">
+                T${m}
+            </button>
+        `;
+    }
+    gridEl.innerHTML = html;
+
+    if (tagsEl) {
+        if (currentFormDiscountMonths.length === 0) {
+            tagsEl.innerHTML = '<span class="text-rose-600 dark:text-rose-400 italic">Chưa chọn tháng nào. Vui lòng tích ít nhất 1 tháng để áp dụng giảm trừ.</span>';
+        } else {
+            tagsEl.innerHTML = currentFormDiscountMonths.map(ym => {
+                const [y, m] = ym.split('-');
+                return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-100 dark:bg-rose-900/60 text-rose-700 dark:text-rose-200 border border-rose-200 dark:border-rose-800 font-semibold">
+                    T${parseInt(m, 10)}/${y}
+                    <button type="button" onclick="toggleDiscountMonth('${ym}')" class="hover:text-rose-900 dark:hover:text-white font-bold leading-none">&times;</button>
+                </span>`;
+            }).join('');
+        }
+    }
+}
+
 // ---------------- XEM TRƯỚC SỐ TIỀN KHI NHẬP (.000 đ) ----------------
 
 function updateStudentFeePreview() {
@@ -241,9 +362,10 @@ function updateStudentFeePreview() {
     const debtVnd = thousandInputToVnd(document.getElementById('student-debt').value);
     const discountVnd = thousandInputToVnd(document.getElementById('student-discount').value);
     const paidVnd = thousandInputToVnd(document.getElementById('student-paid').value);
+    const discountScope = getSelectedDiscountScope();
+    const discountMonths = normalizeDiscountMonths(currentFormDiscountMonths);
 
-    const monthFilterEl = document.getElementById('tuition-month-filter');
-    const monthFilter = (monthFilterEl && monthFilterEl.value) ? monthFilterEl.value : new Date().toISOString().slice(0, 7);
+    const monthFilter = getActiveTuitionMonth();
 
     let attendedCount = 0;
     if (studentId) {
@@ -259,7 +381,12 @@ function updateStudentFeePreview() {
         `<span>Đơn giá: <strong class="text-slate-800 dark:text-white">${formatVnd(feeVnd)}</strong>/buổi</span>`
     ];
     if (debtVnd > 0) summaryParts.push(`<span>Nợ cũ: <strong class="text-amber-600 dark:text-amber-400">+${formatVnd(debtVnd)}</strong></span>`);
-    if (discountVnd > 0) summaryParts.push(`<span>Giảm trừ: <strong class="text-rose-600 dark:text-rose-400">-${formatVnd(discountVnd)}</strong></span>`);
+    if (discountVnd > 0) {
+        const scopeLabel = discountScope === 'months'
+            ? ` (${formatDiscountMonthsSummary({ discountScope, discountMonths }, 3)})`
+            : ' (Mọi tháng)';
+        summaryParts.push(`<span>Giảm trừ: <strong class="text-rose-600 dark:text-rose-400">-${formatVnd(discountVnd)}</strong><span class="text-[10px] opacity-80">${scopeLabel}</span></span>`);
+    }
     if (paidVnd > 0) summaryParts.push(`<span>Đã thu: <strong class="text-emerald-600 dark:text-emerald-400">${formatVnd(paidVnd)}</strong></span>`);
 
     let monthCalcHtml = '';
@@ -268,14 +395,19 @@ function updateStudentFeePreview() {
             feePerSession: feeVnd,
             debtFee: debtVnd,
             discountFee: discountVnd,
+            discountScope,
+            discountMonths,
             paidAmount: paidVnd
-        }, attendedCount);
+        }, attendedCount, monthFilter);
         const [y, m] = monthFilter.split('-');
+        const notAppliedNote = (discountVnd > 0 && calc.discountFee === 0 && discountScope === 'months')
+            ? ` <span class="text-slate-400 italic">(không giảm T${parseInt(m, 10)}/${y})</span>`
+            : '';
         monthCalcHtml = `
             <div class="mt-1.5 pt-1.5 border-t border-emerald-200/70 dark:border-slate-600 flex flex-wrap items-center justify-between gap-2 text-[11px]">
                 <span class="text-slate-600 dark:text-slate-300">
                     Dự tính T${parseInt(m, 10)}/${y} (<b>${attendedCount} buổi</b>):
-                    ${formatVnd(calc.grossFee)}${calc.debtFee > 0 ? ` + ${formatVnd(calc.debtFee)}` : ''}${calc.discountFee > 0 ? ` <span class="text-rose-600 dark:text-rose-400 font-bold">- ${formatVnd(calc.discountFee)}</span>` : ''}
+                    ${formatVnd(calc.grossFee)}${calc.debtFee > 0 ? ` + ${formatVnd(calc.debtFee)}` : ''}${calc.discountFee > 0 ? ` <span class="text-rose-600 dark:text-rose-400 font-bold">- ${formatVnd(calc.discountFee)}</span>` : notAppliedNote}
                 </span>
                 <span class="font-bold text-emerald-700 dark:text-emerald-300">Phải đóng: ${formatVnd(calc.netFee)}</span>
             </div>
@@ -297,6 +429,9 @@ function openStudentModal(studentId = null) {
     
     form.reset();
 
+    const activeMonth = getActiveTuitionMonth();
+    const activeYear = parseInt(activeMonth.split('-')[0], 10) || new Date().getFullYear();
+
     if (studentId) {
         document.getElementById('modal-student-title').innerText = 'Chỉnh Sửa Hồ Sơ Học Sinh';
         const students = getStudents();
@@ -313,6 +448,11 @@ function openStudentModal(studentId = null) {
             document.getElementById('student-discount').value = vndToThousandInput(std.discountFee ?? std.discount);
             document.getElementById('student-paid').value = vndToThousandInput(std.paidAmount);
             currentFormSchedule = std.fixedSchedule ? [...std.fixedSchedule] : [];
+            currentFormDiscountMonths = normalizeDiscountMonths(std.discountMonths);
+            setSelectedDiscountScope(std.discountScope === 'months' ? 'months' : 'all');
+            currentDiscountPickerYear = currentFormDiscountMonths.length > 0
+                ? (parseInt(currentFormDiscountMonths[0].split('-')[0], 10) || activeYear)
+                : activeYear;
         }
     } else {
         document.getElementById('modal-student-title').innerText = 'Thêm Học Sinh Mới';
@@ -322,8 +462,16 @@ function openStudentModal(studentId = null) {
         document.getElementById('student-discount').value = 0;
         document.getElementById('student-paid').value = 0;
         currentFormSchedule = [];
+        currentFormDiscountMonths = [];
+        setSelectedDiscountScope('all');
+        currentDiscountPickerYear = activeYear;
     }
-    
+
+    const picker = document.getElementById('student-discount-months-picker');
+    if (picker) {
+        picker.classList.toggle('hidden', getSelectedDiscountScope() !== 'months');
+    }
+    renderDiscountMonthsGrid();
     renderScheduleListInForm();
     updateStudentFeePreview();
     openModal('modal-student');

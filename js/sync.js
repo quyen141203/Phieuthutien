@@ -133,7 +133,7 @@ function setSyncState(state, detailMsg = '') {
 
 function collectLocalBundle() {
     return {
-        version: 11,
+        version: 12,
         students: getStudents(),
         attendance: getAttendanceRecords(),
         reviews: getReviews(),

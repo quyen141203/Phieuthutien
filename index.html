@@ -555,6 +555,42 @@
                             </div>
                         </div>
                     </div>
+                    <!-- PHẠM VI ÁP DỤNG GIẢM TRỪ THEO THÁNG -->
+                    <div id="student-discount-scope-box" class="mt-3 p-3 rounded-xl bg-rose-50/60 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-800/70 space-y-2.5 transition">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="text-xs font-bold text-rose-700 dark:text-rose-300 flex items-center gap-1.5">
+                                <i class="fa-regular fa-calendar-check"></i> Phạm vi áp dụng số tiền giảm:
+                            </span>
+                            <div class="flex flex-wrap items-center gap-3 text-xs">
+                                <label class="inline-flex items-center gap-1.5 cursor-pointer font-semibold text-slate-700 dark:text-slate-200">
+                                    <input type="radio" name="student-discount-scope" value="all" checked onchange="handleDiscountScopeChange()" class="accent-rose-600">
+                                    <span>Tất cả các tháng</span>
+                                </label>
+                                <label class="inline-flex items-center gap-1.5 cursor-pointer font-semibold text-rose-700 dark:text-rose-300">
+                                    <input type="radio" name="student-discount-scope" value="months" onchange="handleDiscountScopeChange()" class="accent-rose-600">
+                                    <span>Chỉ các tháng đã chọn</span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- Bộ chọn 12 tháng theo năm (hiện khi chọn "Chỉ các tháng đã chọn") -->
+                        <div id="student-discount-months-picker" class="hidden space-y-2.5 pt-2.5 border-t border-rose-200/70 dark:border-rose-800/60">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <div class="flex items-center gap-1.5">
+                                    <button type="button" onclick="changeDiscountPickerYear(-1)" class="w-7 h-7 flex items-center justify-center text-sm font-bold rounded-lg bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-600" title="Năm trước">&lsaquo;</button>
+                                    <span id="student-discount-picker-year" class="text-xs font-extrabold text-slate-700 dark:text-white px-2 min-w-[74px] text-center">Năm 2026</span>
+                                    <button type="button" onclick="changeDiscountPickerYear(1)" class="w-7 h-7 flex items-center justify-center text-sm font-bold rounded-lg bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-600" title="Năm sau">&rsaquo;</button>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <button type="button" onclick="selectActiveFilterDiscountMonth()" class="text-[11px] font-semibold px-2 py-1 rounded-md bg-white dark:bg-slate-700 border border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-900/40">+ Tháng đang xem</button>
+                                    <button type="button" onclick="clearSelectedDiscountMonths()" class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 hover:text-rose-600">Bỏ chọn hết</button>
+                                </div>
+                            </div>
+                            <div id="student-discount-months-grid" class="grid grid-cols-4 sm:grid-cols-6 gap-1.5"></div>
+                            <div id="student-discount-selected-tags" class="flex flex-wrap gap-1.5 text-[11px]"></div>
+                        </div>
+                    </div>
+
                     <!-- Xem trước quy đổi số tiền & khấu trừ -->
                     <div id="student-fee-live-preview" class="mt-3 p-2.5 rounded-lg bg-emerald-50/70 dark:bg-slate-900/60 border border-emerald-200/70 dark:border-slate-700"></div>
                 </div>
@@ -650,7 +686,7 @@
             <div class="mb-4 bg-rose-50/70 dark:bg-rose-950/30 p-3 rounded-xl border border-rose-200 dark:border-rose-800/80 flex items-center justify-between gap-3 text-xs">
                 <div>
                     <span class="text-rose-700 dark:text-rose-300 font-bold block"><i class="fa-solid fa-tag mr-1"></i>Giảm trừ / Chiết khấu:</span>
-                    <span class="text-[11px] text-slate-500 dark:text-slate-400">Tự khấu trừ & hiển thị trên phiếu</span>
+                    <span id="receipt-quick-discount-scope-note" class="text-[11px] text-slate-500 dark:text-slate-400">Tự khấu trừ & hiển thị trên phiếu</span>
                 </div>
                 <div class="money-thousand-group flex items-center w-36 border border-rose-300 dark:border-rose-700 rounded-lg overflow-hidden bg-white dark:bg-slate-800 focus-within:ring-2 focus-within:ring-rose-500">
                     <input type="number" id="receipt-quick-discount" value="0" step="any" min="0" inputmode="decimal" onfocus="this.select()" oninput="handleReceiptQuickDiscountInput(this.value)" class="w-full px-2.5 py-1.5 text-sm text-right font-bold bg-transparent text-rose-600 dark:text-rose-300 focus:outline-none">
@@ -833,8 +869,8 @@
 
 
     <!-- MODAL 5: CHỈNH NHANH GIẢM TRỪ / NỢ / ĐÃ THU (NHẬP SỐ TRƯỚC .000 Đ) -->
-    <div id="modal-quick-finance" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center hidden p-4">
-        <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-200 dark:border-slate-700 animate-fadeIn">
+    <div id="modal-quick-finance" class="fixed inset-0 bg-black/50 z-50 flex items-start justify-center hidden p-4 overflow-y-auto">
+        <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-200 dark:border-slate-700 my-auto animate-fadeIn">
             <div class="px-5 py-3.5 theme-bg-primary text-white flex justify-between items-center">
                 <div>
                     <h3 class="text-base font-bold flex items-center gap-2">
@@ -855,6 +891,32 @@
                     <div class="money-thousand-group flex items-center border border-rose-300 dark:border-rose-700 rounded-lg overflow-hidden bg-white dark:bg-slate-700 focus-within:ring-2 focus-within:ring-rose-500">
                         <input type="number" id="qf-discount" value="0" step="any" min="0" inputmode="decimal" onfocus="this.select()" oninput="updateQuickFinancePreview()" class="w-full px-3 py-2 text-sm text-right font-bold bg-transparent text-rose-600 dark:text-rose-300 focus:outline-none">
                         <span class="px-3 py-2 text-xs font-bold text-rose-600 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/60 border-l border-rose-200 dark:border-rose-800 select-none whitespace-nowrap">.000 đ</span>
+                    </div>
+
+                    <!-- Phạm vi tháng áp dụng giảm trừ trong chỉnh nhanh -->
+                    <div class="mt-2.5 p-2.5 rounded-xl bg-rose-50/60 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-800/70 space-y-2">
+                        <div class="flex flex-wrap items-center gap-3 text-xs">
+                            <label class="inline-flex items-center gap-1.5 cursor-pointer font-semibold text-slate-700 dark:text-slate-200">
+                                <input type="radio" name="qf-discount-scope" value="all" checked onchange="handleQuickDiscountScopeChange()" class="accent-rose-600">
+                                <span>Tất cả các tháng</span>
+                            </label>
+                            <label class="inline-flex items-center gap-1.5 cursor-pointer font-semibold text-rose-700 dark:text-rose-300">
+                                <input type="radio" name="qf-discount-scope" value="months" onchange="handleQuickDiscountScopeChange()" class="accent-rose-600">
+                                <span>Chỉ các tháng đã chọn</span>
+                            </label>
+                        </div>
+                        <div id="qf-discount-months-picker" class="hidden space-y-2 pt-2 border-t border-rose-200/70 dark:border-rose-800/60">
+                            <div class="flex items-center justify-between gap-2">
+                                <div class="flex items-center gap-1">
+                                    <button type="button" onclick="changeQuickDiscountPickerYear(-1)" class="w-6 h-6 flex items-center justify-center text-xs font-bold rounded bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 hover:bg-slate-100">&lsaquo;</button>
+                                    <span id="qf-discount-picker-year" class="text-xs font-extrabold text-slate-700 dark:text-white px-1.5">Năm 2026</span>
+                                    <button type="button" onclick="changeQuickDiscountPickerYear(1)" class="w-6 h-6 flex items-center justify-center text-xs font-bold rounded bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 hover:bg-slate-100">&rsaquo;</button>
+                                </div>
+                                <button type="button" onclick="clearQuickDiscountMonths()" class="text-[11px] font-semibold text-slate-500 hover:text-rose-600">Bỏ chọn hết</button>
+                            </div>
+                            <div id="qf-discount-months-grid" class="grid grid-cols-4 gap-1.5"></div>
+                            <div id="qf-discount-selected-tags" class="flex flex-wrap gap-1 text-[11px]"></div>
+                        </div>
                     </div>
                 </div>
 

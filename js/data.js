@@ -108,14 +108,82 @@ function compressQrImageFile(file, maxSize = 420) {
 }
 
 /**
- * Tính toán học phí của 1 học sinh trong tháng (tự động khấu trừ giảm trừ / chiết khấu)
+ * Chuẩn hóa danh sách tháng áp dụng giảm trừ (định dạng YYYY-MM, không trùng, đã sắp xếp)
  */
-function calculateStudentTuition(student, attendedCount) {
+function normalizeDiscountMonths(months) {
+    if (!Array.isArray(months)) return [];
+    const unique = new Set();
+    months.forEach(m => {
+        const val = String(m || '').trim();
+        if (/^\d{4}-\d{2}$/.test(val)) {
+            unique.add(val);
+        }
+    });
+    return Array.from(unique).sort();
+}
+
+/**
+ * Định dạng gọn danh sách tháng áp dụng giảm trừ để hiển thị trên thẻ / tooltip
+ */
+function formatDiscountMonthsSummary(student, maxItems = 4) {
+    if (!student || student.discountScope !== 'months') {
+        return 'Tất cả các tháng';
+    }
+    const months = normalizeDiscountMonths(student.discountMonths);
+    if (months.length === 0) return 'Chưa chọn tháng';
+
+    const byYear = {};
+    months.forEach(ym => {
+        const [y, m] = ym.split('-');
+        if (!byYear[y]) byYear[y] = [];
+        byYear[y].push(`T${parseInt(m, 10)}`);
+    });
+
+    const years = Object.keys(byYear).sort();
+    if (years.length === 1) {
+        const y = years[0];
+        const list = byYear[y];
+        if (list.length <= maxItems) {
+            return `${list.join(', ')}/${y}`;
+        }
+        return `${list.slice(0, maxItems).join(', ')}...+${list.length - maxItems} (${y})`;
+    }
+
+    const flat = months.map(ym => {
+        const [y, m] = ym.split('-');
+        return `T${parseInt(m, 10)}/${y}`;
+    });
+    if (flat.length <= maxItems) return flat.join(', ');
+    return `${flat.slice(0, maxItems).join(', ')} (+${flat.length - maxItems})`;
+}
+
+/**
+ * Lấy số tiền giảm trừ thực tế của 1 học sinh cho tháng targetMonth ('YYYY-MM')
+ */
+function getEffectiveDiscountFee(student, targetMonth = null) {
+    const rawDiscount = Math.max(0, Number(student && (student.discountFee ?? student.discount)) || 0);
+    if (rawDiscount <= 0) return 0;
+
+    const scope = (student && student.discountScope === 'months') ? 'months' : 'all';
+    if (scope === 'all' || !targetMonth) return rawDiscount;
+
+    const ym = String(targetMonth).slice(0, 7);
+    const months = normalizeDiscountMonths(student && student.discountMonths);
+    return months.includes(ym) ? rawDiscount : 0;
+}
+
+/**
+ * Tính toán học phí của 1 học sinh trong tháng (tự động khấu trừ giảm trừ theo phạm vi tháng)
+ */
+function calculateStudentTuition(student, attendedCount, targetMonth = null) {
     const count = Math.max(0, Number(attendedCount) || 0);
     const feePerSession = Math.max(0, Number(student && student.feePerSession) || 0);
     const grossFee = count * feePerSession;
     const debtFee = Math.max(0, Number(student && student.debtFee) || 0);
-    const discountFee = Math.max(0, Number(student && (student.discountFee ?? student.discount)) || 0);
+    const rawDiscountFee = Math.max(0, Number(student && (student.discountFee ?? student.discount)) || 0);
+    const discountScope = (student && student.discountScope === 'months') ? 'months' : 'all';
+    const discountMonths = normalizeDiscountMonths(student && student.discountMonths);
+    const discountFee = getEffectiveDiscountFee(student, targetMonth);
     const paidAmount = Math.max(0, Number(student && student.paidAmount) || 0);
     const totalBeforeDiscount = grossFee + debtFee;
     const appliedDiscount = Math.min(discountFee, totalBeforeDiscount);
@@ -127,6 +195,9 @@ function calculateStudentTuition(student, attendedCount) {
         feePerSession,
         grossFee,
         debtFee,
+        rawDiscountFee,
+        discountScope,
+        discountMonths,
         discountFee,
         appliedDiscount,
         totalBeforeDiscount,
@@ -166,6 +237,8 @@ function initSampleData() {
                 note: 'THCS Cầu Giấy A',
                 debtFee: 0,
                 discountFee: 0,
+                discountScope: 'all',
+                discountMonths: [],
                 paidAmount: 0,
                 fixedSchedule: [
                     { day: 'Thu2', startTime: '18:00', endTime: '19:30' },
@@ -183,6 +256,8 @@ function initSampleData() {
                 note: 'THCS Cầu Giấy A',
                 debtFee: 50000,
                 discountFee: 20000,
+                discountScope: 'months',
+                discountMonths: ['2026-11'],
                 paidAmount: 0,
                 fixedSchedule: [
                     { day: 'Thu2', startTime: '18:00', endTime: '19:30' },
@@ -248,6 +323,8 @@ function getStudents() {
         s.feePerSession = Math.max(0, Number(s.feePerSession) || 0);
         s.debtFee = Math.max(0, Number(s.debtFee) || 0);
         s.discountFee = Math.max(0, Number(s.discountFee ?? s.discount) || 0);
+        s.discountScope = s.discountScope === 'months' ? 'months' : 'all';
+        s.discountMonths = normalizeDiscountMonths(s.discountMonths);
         s.paidAmount = Math.max(0, Number(s.paidAmount) || 0);
 
         if (Array.isArray(s.fixedSchedule)) {

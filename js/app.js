@@ -220,7 +220,13 @@ function renderStudentList() {
 
         const financeBadges = [];
         if (s.discountFee > 0) {
-            financeBadges.push(`<span class="inline-flex items-center gap-1 bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 px-2 py-0.5 rounded-full text-[11px] font-bold"><i class="fa-solid fa-tag text-[10px]"></i> Giảm -${formatVnd(s.discountFee)}</span>`);
+            const scopeText = s.discountScope === 'months'
+                ? ` (${formatDiscountMonthsSummary(s, 3)})`
+                : ' (Mọi tháng)';
+            const scopeTitle = s.discountScope === 'months'
+                ? `Áp dụng giảm trừ cho: ${formatDiscountMonthsSummary(s, 12)}`
+                : 'Áp dụng giảm trừ cho tất cả các tháng';
+            financeBadges.push(`<span title="${escapeHtml(scopeTitle)}" class="inline-flex items-center gap-1 bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 px-2 py-0.5 rounded-full text-[11px] font-bold"><i class="fa-solid fa-tag text-[10px]"></i> Giảm -${formatVnd(s.discountFee)}<span class="font-medium opacity-85 text-[10px]">${escapeHtml(scopeText)}</span></span>`);
         }
         if (s.debtFee > 0) {
             financeBadges.push(`<span class="inline-flex items-center gap-1 bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 px-2 py-0.5 rounded-full text-[11px] font-semibold">Nợ cũ +${formatVnd(s.debtFee)}</span>`);
@@ -274,12 +280,19 @@ function handleSaveStudent(event) {
     const note = document.getElementById('student-note').value.trim();
     const debtFee = thousandInputToVnd(document.getElementById('student-debt').value);
     const discountFee = thousandInputToVnd(document.getElementById('student-discount').value);
+    const discountScope = getSelectedDiscountScope();
+    const discountMonths = discountScope === 'months' ? normalizeDiscountMonths(currentFormDiscountMonths) : [];
     const paidAmount = thousandInputToVnd(document.getElementById('student-paid').value);
+
+    if (discountFee > 0 && discountScope === 'months' && discountMonths.length === 0) {
+        showToast('Vui lòng chọn ít nhất 1 tháng áp dụng giảm trừ!', 'warning');
+        return;
+    }
 
     const fixedSchedule = [...currentFormSchedule];
 
     // phone được lưu song song với parentPhone để tương thích báo cáo Excel
-    const fields = { name, className, phone: parentPhone, parentPhone, parentName, note, feePerSession, debtFee, discountFee, paidAmount, fixedSchedule };
+    const fields = { name, className, phone: parentPhone, parentPhone, parentName, note, feePerSession, debtFee, discountFee, discountScope, discountMonths, paidAmount, fixedSchedule };
 
     let students = getStudents();
 
@@ -321,8 +334,13 @@ function viewStudentDetail(id) {
             attendedCount++;
         }
     });
-    const calc = calculateStudentTuition(std, attendedCount);
+    const calc = calculateStudentTuition(std, attendedCount, monthFilter);
     const [year, month] = monthFilter.split('-');
+    const discountScopeInfo = std.discountFee > 0
+        ? (std.discountScope === 'months'
+            ? `Chỉ áp dụng: ${formatDiscountMonthsSummary(std, 12)}`
+            : 'Tất cả các tháng')
+        : '';
 
     let schedDetail = 'Chưa có lịch học';
     if (std.fixedSchedule && std.fixedSchedule.length > 0) {
@@ -343,7 +361,10 @@ function viewStudentDetail(id) {
                 <div class="font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Tổng hợp học phí Tháng ${parseInt(month, 10)}/${year}</div>
                 <div class="flex justify-between"><span>Học phí tạm tính (${calc.count} buổi):</span><span class="font-semibold">${formatVnd(calc.grossFee)}</span></div>
                 <div class="flex justify-between"><span>Nợ tháng trước:</span><span class="font-semibold ${calc.debtFee > 0 ? 'text-amber-600 dark:text-amber-400' : ''}">${calc.debtFee > 0 ? '+' : ''}${formatVnd(calc.debtFee)}</span></div>
-                <div class="flex justify-between"><span>Giảm trừ / Chiết khấu:</span><span class="font-bold ${calc.discountFee > 0 ? 'text-rose-600 dark:text-rose-400' : ''}">${calc.discountFee > 0 ? '-' : ''}${formatVnd(calc.discountFee)}</span></div>
+                <div class="flex justify-between items-start gap-2">
+                    <span>Giảm trừ / Chiết khấu:${discountScopeInfo ? `<span class="block text-[10px] text-slate-400 font-normal">${escapeHtml(discountScopeInfo)}</span>` : ''}</span>
+                    <span class="font-bold whitespace-nowrap ${calc.discountFee > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-400'}">${calc.discountFee > 0 ? '-' : ''}${formatVnd(calc.discountFee)}</span>
+                </div>
                 <div class="flex justify-between border-t border-slate-200 dark:border-slate-700 pt-1.5 font-bold text-sm">
                     <span>Tổng phải đóng (sau giảm):</span>
                     <span class="text-emerald-600 dark:text-emerald-400">${formatVnd(calc.netFee)}</span>
@@ -391,10 +412,12 @@ function loadAttendanceGrid() {
         return;
     }
 
+    const attendanceMonth = date ? date.slice(0, 7) : new Date().toISOString().slice(0, 7);
     students.forEach(s => {
         const currentStatus = existingDayRecord.statuses[s.id] || 'unattended';
-        const discPill = s.discountFee > 0
-            ? `<span class="ml-1.5 inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 dark:bg-rose-950/70 text-rose-600 dark:text-rose-300 border border-rose-200 dark:border-rose-800">Giảm -${vndToThousandInput(s.discountFee)}k</span>`
+        const effectiveDisc = getEffectiveDiscountFee(s, attendanceMonth);
+        const discPill = effectiveDisc > 0
+            ? `<span class="ml-1.5 inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 dark:bg-rose-950/70 text-rose-600 dark:text-rose-300 border border-rose-200 dark:border-rose-800" title="Áp dụng giảm trừ tháng này">Giảm -${vndToThousandInput(effectiveDisc)}k</span>`
             : '';
         tbody.innerHTML += `
             <tr class="hover:bg-slate-50 dark:hover:bg-slate-700/50">
@@ -601,13 +624,13 @@ function renderTuitionStats() {
             }
         });
 
-        // Tính tổng thực thu trong năm (khấu trừ giảm trừ cho từng tháng có học)
+        // Tính tổng thực thu trong năm (khấu trừ giảm trừ đúng cho từng tháng có hiệu lực)
         Object.keys(yearMonthsAttended).forEach(ym => {
-            const c = calculateStudentTuition({ ...s, debtFee: ym === monthFilter ? s.debtFee : 0 }, yearMonthsAttended[ym]);
+            const c = calculateStudentTuition({ ...s, debtFee: ym === monthFilter ? s.debtFee : 0 }, yearMonthsAttended[ym], ym);
             yearTotal += c.netFee;
         });
 
-        const calc = calculateStudentTuition(s, attendedCountMonth);
+        const calc = calculateStudentTuition(s, attendedCountMonth, monthFilter);
         monthSessionsTotal += calc.count;
         monthGrossTotal += calc.totalBeforeDiscount;
         monthDiscountTotal += calc.discountFee;
@@ -632,8 +655,10 @@ function renderTuitionStats() {
                 </td>
                 <td class="py-3 px-4 text-right font-mono whitespace-nowrap">
                     ${calc.discountFee > 0
-                        ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-300 font-bold border border-rose-200 dark:border-rose-800">-${formatVnd(calc.discountFee)}</span>`
-                        : `<span class="text-slate-400">0 đ</span>`
+                        ? `<span title="${escapeHtml(s.discountScope === 'months' ? 'Áp dụng cho: ' + formatDiscountMonthsSummary(s, 12) : 'Áp dụng tất cả các tháng')}" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-300 font-bold border border-rose-200 dark:border-rose-800">-${formatVnd(calc.discountFee)}</span>`
+                        : s.discountFee > 0 && s.discountScope === 'months'
+                            ? `<div class="text-slate-400">0 đ</div><div class="text-[10px] font-sans text-slate-400" title="Áp dụng giảm ${formatVnd(s.discountFee)} cho: ${escapeHtml(formatDiscountMonthsSummary(s, 12))}">(${escapeHtml(formatDiscountMonthsSummary(s, 2))})</div>`
+                            : `<span class="text-slate-400">0 đ</span>`
                     }
                 </td>
                 <td class="py-3 px-4 text-right font-mono whitespace-nowrap">
@@ -693,9 +718,109 @@ function renderTuitionStats() {
 
 // ---------------- 5B. MODAL CHỈNH NHANH GIẢM TRỪ / NỢ / ĐÃ THU TỪ TAB THỐNG KÊ ----------------
 
+let currentQuickDiscountMonths = [];
+let currentQuickDiscountYear = new Date().getFullYear();
+
+function getSelectedQuickDiscountScope() {
+    const checked = document.querySelector('input[name="qf-discount-scope"]:checked');
+    return checked && checked.value === 'months' ? 'months' : 'all';
+}
+
+function setSelectedQuickDiscountScope(scope) {
+    const val = scope === 'months' ? 'months' : 'all';
+    document.querySelectorAll('input[name="qf-discount-scope"]').forEach(r => {
+        r.checked = (r.value === val);
+    });
+}
+
+function handleQuickDiscountScopeChange() {
+    const scope = getSelectedQuickDiscountScope();
+    const picker = document.getElementById('qf-discount-months-picker');
+    if (picker) picker.classList.toggle('hidden', scope !== 'months');
+
+    if (scope === 'months' && currentQuickDiscountMonths.length === 0) {
+        const monthFilter = getActiveTuitionMonth();
+        if (/^\d{4}-\d{2}$/.test(monthFilter)) {
+            currentQuickDiscountMonths = [monthFilter];
+            currentQuickDiscountYear = parseInt(monthFilter.split('-')[0], 10) || currentQuickDiscountYear;
+        }
+    }
+    renderQuickDiscountMonthsGrid();
+    updateQuickFinancePreview();
+}
+
+function changeQuickDiscountPickerYear(delta) {
+    currentQuickDiscountYear += delta;
+    renderQuickDiscountMonthsGrid();
+}
+
+function toggleQuickDiscountMonth(ym) {
+    if (!/^\d{4}-\d{2}$/.test(ym)) return;
+    const idx = currentQuickDiscountMonths.indexOf(ym);
+    if (idx >= 0) currentQuickDiscountMonths.splice(idx, 1);
+    else currentQuickDiscountMonths.push(ym);
+    currentQuickDiscountMonths = normalizeDiscountMonths(currentQuickDiscountMonths);
+    renderQuickDiscountMonthsGrid();
+    updateQuickFinancePreview();
+}
+
+function clearQuickDiscountMonths() {
+    currentQuickDiscountMonths = [];
+    renderQuickDiscountMonthsGrid();
+    updateQuickFinancePreview();
+}
+
+function renderQuickDiscountMonthsGrid() {
+    const yearEl = document.getElementById('qf-discount-picker-year');
+    const gridEl = document.getElementById('qf-discount-months-grid');
+    const tagsEl = document.getElementById('qf-discount-selected-tags');
+    if (!gridEl) return;
+
+    if (yearEl) yearEl.innerText = `Năm ${currentQuickDiscountYear}`;
+
+    const activeMonth = getActiveTuitionMonth();
+    let html = '';
+    for (let m = 1; m <= 12; m++) {
+        const mm = String(m).padStart(2, '0');
+        const ym = `${currentQuickDiscountYear}-${mm}`;
+        const active = currentQuickDiscountMonths.includes(ym);
+        const isCurrent = ym === activeMonth;
+        html += `
+            <button type="button" onclick="toggleQuickDiscountMonth('${ym}')"
+                class="py-1 px-1.5 rounded-lg text-xs font-bold border transition ${
+                    active
+                        ? 'bg-rose-600 text-white border-rose-600 shadow-xs'
+                        : isCurrent
+                            ? 'bg-white dark:bg-slate-700 text-rose-700 dark:text-rose-300 border-rose-300 dark:border-rose-700'
+                            : 'bg-white dark:bg-slate-700 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-600 hover:border-rose-400'
+                }">
+                T${m}
+            </button>
+        `;
+    }
+    gridEl.innerHTML = html;
+
+    if (tagsEl) {
+        if (currentQuickDiscountMonths.length === 0) {
+            tagsEl.innerHTML = '<span class="text-rose-600 dark:text-rose-400 italic">Chưa chọn tháng nào.</span>';
+        } else {
+            tagsEl.innerHTML = currentQuickDiscountMonths.map(ym => {
+                const [y, m] = ym.split('-');
+                return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-100 dark:bg-rose-900/60 text-rose-700 dark:text-rose-200 font-semibold">
+                    T${parseInt(m, 10)}/${y}
+                    <button type="button" onclick="toggleQuickDiscountMonth('${ym}')" class="hover:text-rose-900 dark:hover:text-white font-bold leading-none">&times;</button>
+                </span>`;
+            }).join('');
+        }
+    }
+}
+
 function openQuickFinanceModal(studentId) {
     const std = getStudents().find(s => s.id === studentId);
     if (!std) return;
+
+    const monthFilter = getActiveTuitionMonth();
+    const activeYear = parseInt(monthFilter.split('-')[0], 10) || new Date().getFullYear();
 
     document.getElementById('qf-student-id').value = std.id;
     document.getElementById('qf-student-name').innerText = `${std.name} (${std.className})`;
@@ -703,6 +828,16 @@ function openQuickFinanceModal(studentId) {
     document.getElementById('qf-discount').value = vndToThousandInput(std.discountFee);
     document.getElementById('qf-paid').value = vndToThousandInput(std.paidAmount);
 
+    currentQuickDiscountMonths = normalizeDiscountMonths(std.discountMonths);
+    setSelectedQuickDiscountScope(std.discountScope === 'months' ? 'months' : 'all');
+    currentQuickDiscountYear = currentQuickDiscountMonths.length > 0
+        ? (parseInt(currentQuickDiscountMonths[0].split('-')[0], 10) || activeYear)
+        : activeYear;
+
+    const picker = document.getElementById('qf-discount-months-picker');
+    if (picker) picker.classList.toggle('hidden', getSelectedQuickDiscountScope() !== 'months');
+
+    renderQuickDiscountMonthsGrid();
     updateQuickFinancePreview();
     openModal('modal-quick-finance');
 
@@ -718,7 +853,8 @@ function updateQuickFinancePreview() {
     const previewEl = document.getElementById('qf-live-preview');
     if (!std || !previewEl) return;
 
-    const monthFilter = document.getElementById('tuition-month-filter').value || new Date().toISOString().slice(0, 7);
+    const monthFilter = getActiveTuitionMonth();
+    const [y, m] = monthFilter.split('-');
     let count = 0;
     getAttendanceRecords().forEach(r => {
         if (r.date && r.date.startsWith(monthFilter) && r.statuses && r.statuses[studentId] === 'present') count++;
@@ -726,17 +862,23 @@ function updateQuickFinancePreview() {
 
     const debtFee = thousandInputToVnd(document.getElementById('qf-debt').value);
     const discountFee = thousandInputToVnd(document.getElementById('qf-discount').value);
+    const discountScope = getSelectedQuickDiscountScope();
+    const discountMonths = discountScope === 'months' ? normalizeDiscountMonths(currentQuickDiscountMonths) : [];
     const paidAmount = thousandInputToVnd(document.getElementById('qf-paid').value);
-    const calc = calculateStudentTuition({ ...std, debtFee, discountFee, paidAmount }, count);
+    const calc = calculateStudentTuition({ ...std, debtFee, discountFee, discountScope, discountMonths, paidAmount }, count, monthFilter);
+
+    const notAppliedText = (discountFee > 0 && calc.discountFee === 0 && discountScope === 'months')
+        ? `<span class="block text-[10px] font-normal text-slate-400">Không áp dụng cho T${parseInt(m, 10)}/${y}</span>`
+        : '';
 
     previewEl.innerHTML = `
         <div class="flex justify-between text-xs text-slate-600 dark:text-slate-300">
-            <span>Học phí ${calc.count} buổi × ${formatVnd(calc.feePerSession)}:</span>
+            <span>Học phí T${parseInt(m, 10)}/${y} (${calc.count} buổi × ${formatVnd(calc.feePerSession)}):</span>
             <span class="font-semibold">${formatVnd(calc.grossFee)}</span>
         </div>
         ${calc.debtFee > 0 ? `<div class="flex justify-between text-xs text-amber-600 dark:text-amber-400"><span>Nợ tháng trước:</span><span class="font-semibold">+${formatVnd(calc.debtFee)}</span></div>` : ''}
-        <div class="flex justify-between text-xs text-rose-600 dark:text-rose-400 font-bold">
-            <span>Giảm trừ / Chiết khấu:</span>
+        <div class="flex justify-between items-start text-xs ${calc.discountFee > 0 ? 'text-rose-600 dark:text-rose-400 font-bold' : 'text-slate-500'}">
+            <span>Giảm trừ / Chiết khấu:${notAppliedText}</span>
             <span>${calc.discountFee > 0 ? '-' : ''}${formatVnd(calc.discountFee)}</span>
         </div>
         <div class="flex justify-between text-sm font-extrabold text-emerald-700 dark:text-emerald-300 border-t border-slate-200 dark:border-slate-600 pt-1.5 mt-1">
@@ -752,10 +894,17 @@ function handleSaveQuickFinance(event) {
     const studentId = document.getElementById('qf-student-id').value;
     const debtFee = thousandInputToVnd(document.getElementById('qf-debt').value);
     const discountFee = thousandInputToVnd(document.getElementById('qf-discount').value);
+    const discountScope = getSelectedQuickDiscountScope();
+    const discountMonths = discountScope === 'months' ? normalizeDiscountMonths(currentQuickDiscountMonths) : [];
     const paidAmount = thousandInputToVnd(document.getElementById('qf-paid').value);
 
+    if (discountFee > 0 && discountScope === 'months' && discountMonths.length === 0) {
+        showToast('Vui lòng chọn ít nhất 1 tháng áp dụng giảm trừ!', 'warning');
+        return;
+    }
+
     const students = getStudents().map(s =>
-        s.id === studentId ? { ...s, debtFee, discountFee, paidAmount } : s
+        s.id === studentId ? { ...s, debtFee, discountFee, discountScope, discountMonths, paidAmount } : s
     );
     saveStudents(students);
     closeModal('modal-quick-finance');
@@ -1008,7 +1157,7 @@ function populateReceiptCard(studentId) {
         }
     });
 
-    const calc = calculateStudentTuition(std, attendedDates.length);
+    const calc = calculateStudentTuition(std, attendedDates.length, monthFilter);
     const hasAdjustments = calc.debtFee > 0 || calc.discountFee > 0 || calc.paidAmount > 0;
     const finalDisplayAmount = calc.paidAmount > 0 ? calc.remainingFee : calc.netFee;
 
@@ -1074,15 +1223,30 @@ function populateReceiptCard(studentId) {
     }
 }
 
+function updateReceiptQuickDiscountNote(std, monthFilter) {
+    const noteEl = document.getElementById('receipt-quick-discount-scope-note');
+    if (!noteEl || !std) return;
+    const [y, m] = monthFilter.split('-');
+    if (std.discountScope === 'months') {
+        const monthsSummary = formatDiscountMonthsSummary(std, 4);
+        noteEl.innerText = `Áp dụng theo tháng (${monthsSummary}) • Nhập ở đây sẽ áp cho T${parseInt(m, 10)}/${y}`;
+    } else {
+        noteEl.innerText = 'Đang áp dụng tất cả các tháng (đổi phạm vi trong Hồ sơ HS)';
+    }
+}
+
 function openReceiptModal(studentId) {
     const std = getStudents().find(s => s.id === studentId);
     if (!std) return;
 
     currentReceiptStudentId = studentId;
+    const monthFilter = getActiveTuitionMonth();
+    const effectiveDisc = getEffectiveDiscountFee(std, monthFilter);
     const quickDiscInput = document.getElementById('receipt-quick-discount');
     if (quickDiscInput) {
-        quickDiscInput.value = vndToThousandInput(std.discountFee);
+        quickDiscInput.value = vndToThousandInput(effectiveDisc);
     }
+    updateReceiptQuickDiscountNote(std, monthFilter);
 
     populateReceiptCard(studentId);
     changeSyncedCardTheme(getSettings().cardTheme || 'green', false);
@@ -1091,11 +1255,31 @@ function openReceiptModal(studentId) {
 
 function handleReceiptQuickDiscountInput(val) {
     if (!currentReceiptStudentId) return;
+    const monthFilter = getActiveTuitionMonth();
     const discountFee = thousandInputToVnd(val);
-    const students = getStudents().map(s =>
-        s.id === currentReceiptStudentId ? { ...s, discountFee } : s
-    );
+    let updatedStd = null;
+
+    const students = getStudents().map(s => {
+        if (s.id !== currentReceiptStudentId) return s;
+        if (s.discountScope === 'months') {
+            const months = normalizeDiscountMonths(s.discountMonths);
+            if (discountFee > 0) {
+                if (!months.includes(monthFilter)) months.push(monthFilter);
+                updatedStd = { ...s, discountFee, discountMonths: normalizeDiscountMonths(months) };
+            } else {
+                const remainingMonths = months.filter(m => m !== monthFilter);
+                updatedStd = remainingMonths.length > 0
+                    ? { ...s, discountMonths: remainingMonths }
+                    : { ...s, discountFee: 0, discountMonths: [] };
+            }
+            return updatedStd;
+        }
+        updatedStd = { ...s, discountFee };
+        return updatedStd;
+    });
+
     saveStudents(students);
+    if (updatedStd) updateReceiptQuickDiscountNote(updatedStd, monthFilter);
     populateReceiptCard(currentReceiptStudentId);
     renderTuitionStats();
     renderStudentList();
@@ -1420,7 +1604,7 @@ function buildTuitionWorkbook(ExcelLib, monthValue, students, records, settings)
 
         const fee = money(std.feePerSession);
         const debt = money(std.debtFee);
-        const discount = Math.abs(money(std.discountFee ?? std.discount));
+        const discount = Math.abs(money(getEffectiveDiscountFee(std, monthValue)));
         const paid = money(std.paidAmount);
         const mathFee = presentCount * fee;
         const total = Math.max(0, mathFee + debt - discount);
